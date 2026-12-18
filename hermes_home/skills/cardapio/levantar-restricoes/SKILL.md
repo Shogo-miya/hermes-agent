@@ -7,7 +7,7 @@ license: MIT
 metadata:
   hermes:
     tags: [cardapio, cozinha, requisitos, compras]
-    related_skills: [pesquisar-receitas]
+    related_skills: [pesquisar-receitas, fechar-ingredientes]
 ---
 
 # Levantar as restrições de um prato
@@ -41,7 +41,7 @@ Transforma o modo de preparo de uma receita em uma lista do que ela exige da coz
    - **Descartar.** Se não houver adaptação honesta ou ela não quiser, chame `descartar_prato` com o motivo, e ofereça procurar outro prato.
 10. Quando ela pedir a lista de compras, chame `montar_lista_de_compras` com a receita e os ingredientes da página. É a tool que decide.
     - `liberada` falso: não fale de ingrediente nem de compra. Explique que antes é preciso ter certeza de que ela consegue fazer o prato, e retome no passo que `recusa` indicar.
-    - `liberada` verdadeiro: mostre `itens` como vieram, um por linha: o que a receita pede, quanto ela tem e quanto falta. O item com `nao_da_para_comparar` é dito assim mesmo, com a `observacao`. Avise que o preço do que falta ainda não foi levantado.
+    - `liberada` verdadeiro: carregue a skill `fechar-ingredientes` e siga o procedimento dela para a correspondência com a despensa, o preço do que falta e o orçamento.
 
 ## Lista de conferência
 
@@ -69,9 +69,9 @@ Ela é cozinheira experiente. O que toda cozinha de casa tem e todo cozinheiro f
 - Não chame `confirmar_requisitos` no mesmo turno em que registrou os requisitos, nem por ela. Ela precisa ouvir a lista e responder.
 - Não invente a adaptação. Se você não tem certeza de que o prato funciona do outro jeito, diga isso e deixe ela decidir.
 - Não faça inventário da cozinha. Pergunte só o que este prato exige.
-- Não converta medida caseira (xícara, colher) para gramas, e não estime preço. Essas contas ainda não existem.
+- Não converta medida caseira (xícara, colher) para gramas: mande como a receita escreve, a conversão é da tool. Preço é assunto da skill `fechar-ingredientes`, depois de a lista ser liberada.
 - Água da torneira não é ingrediente de compra: deixe fora de `ingredientes`.
-- Depois de qualquer resposta ou correção dela, olhe `listas_retiradas`: se um prato perdeu a lista de compras, avise e explique por quê.
+- Depois de qualquer resposta ou correção dela, olhe `listas_retiradas` e `fora_do_cardapio`: se um prato perdeu a lista de compras ou saiu do cardápio, avise e explique por quê.
 
 ## Verificação
 

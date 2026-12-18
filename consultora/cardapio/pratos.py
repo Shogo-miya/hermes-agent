@@ -20,7 +20,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from cardapio.compras import Necessidade
+from cardapio.compras import Compra, Necessidade, compra_de, necessidade_de
 from cardapio.cozinha import GRUPOS, TAMANHO_MAXIMO_DO_ITEM, Cozinha, Grupo, Resposta, chave_do_item
 from cardapio.erros import EntradaInvalida, ErroDeDominio
 from cardapio.receitas import Candidata, Situacao, chave_da_url
@@ -40,6 +40,8 @@ TOOL_DA_LISTA = "montar_lista_de_compras"
 class SituacaoDoPrato(str, Enum):
     EM_AVALIACAO = "em_avaliacao"
     VIAVEL = "viavel"
+    # Está no cardápio: ela quis, a cozinha dá conta, os ingredientes fecharam e a compra cabe (CA-15).
+    ACEITO = "aceito"
     DESCARTADO = "descartado"
 
 
@@ -67,6 +69,8 @@ class Prato(BaseModel):
     motivo_do_descarte: str | None = None
     # O que um lote pede. `None`: a lista não está liberada (CA-09).
     lista_de_compras: tuple[Necessidade, ...] | None = None
+    # O que comprar do que falta, com a embalagem e o preço. Só existe com a lista (CA-12).
+    compras: tuple[Compra, ...] = ()
 
     @property
     def descartado(self) -> bool:
@@ -78,6 +82,11 @@ class Prato(BaseModel):
             raise ValueError("requisitos confirmados sem requisitos")
         if self.lista_de_compras is not None and (self.descartado or not self.requisitos_confirmados):
             raise ValueError("lista de compras em prato descartado ou sem requisitos confirmados")
+        lista = self.lista_de_compras or ()
+        if any(necessidade_de(lista, c.ingrediente) is None for c in self.compras):
+            raise ValueError("compra de ingrediente que não está na lista de compras")
+        if any(compra_de(self.compras, c.ingrediente) is not c for c in self.compras):
+            raise ValueError("ingrediente com mais de uma compra")
         return self
 
 
@@ -107,7 +116,7 @@ def prato_de(pratos: tuple[Prato, ...], candidata: Candidata) -> Prato | None:
     return next((p for p in pratos if chave_da_url(p.url) == chave), None)
 
 
-def _com_prato(pratos: tuple[Prato, ...], novo: Prato) -> tuple[Prato, ...]:
+def com_prato(pratos: tuple[Prato, ...], novo: Prato) -> tuple[Prato, ...]:
     chave = chave_da_url(novo.url)
     if not any(chave_da_url(p.url) == chave for p in pratos):
         return (*pratos, novo)
@@ -244,7 +253,7 @@ def registrar_requisitos(
     if anterior is not None and como_adaptou is None:
         _recusar_impeditivo_que_sumiu(anterior, novos, cozinha, candidata.nome)
     mantida = anterior.adaptacao if anterior else None
-    return _com_prato(pratos, Prato(url=candidata.url, requisitos=novos, adaptacao=como_adaptou or mantida))
+    return com_prato(pratos, Prato(url=candidata.url, requisitos=novos, adaptacao=como_adaptou or mantida))
 
 
 def confirmar_requisitos(pratos: tuple[Prato, ...], candidata: Candidata) -> tuple[Prato, ...]:
@@ -260,7 +269,7 @@ def confirmar_requisitos(pratos: tuple[Prato, ...], candidata: Candidata) -> tup
             f"Os requisitos de '{candidata.nome}' ainda não foram levantados. Registre com {TOOL_DE_REQUISITOS} "
             "e leia a lista para ela antes de confirmar."
         )
-    return _com_prato(pratos, prato.model_copy(update={"requisitos_confirmados": True}))
+    return com_prato(pratos, prato.model_copy(update={"requisitos_confirmados": True}))
 
 
 def descartar_prato(pratos: tuple[Prato, ...], candidata: Candidata, motivo: object) -> tuple[Prato, ...]:
@@ -269,23 +278,27 @@ def descartar_prato(pratos: tuple[Prato, ...], candidata: Candidata, motivo: obj
     if por_que is None:
         raise EntradaInvalida(f"Para descartar '{candidata.nome}' preciso do motivo, em poucas palavras.")
     anterior = prato_de(pratos, candidata) or Prato(url=candidata.url)
-    return _com_prato(pratos, anterior.model_copy(update={
-        "motivo_do_descarte": por_que, "requisitos_confirmados": False, "lista_de_compras": None,
+    return com_prato(pratos, anterior.model_copy(update={
+        "motivo_do_descarte": por_que, "requisitos_confirmados": False, "lista_de_compras": None, "compras": (),
     }))
 
 
 def com_lista_de_compras(
     pratos: tuple[Prato, ...], candidata: Candidata, cozinha: Cozinha, necessidades: tuple[Necessidade, ...],
 ) -> tuple[Prato, ...]:
-    """Guarda a lista de compras do prato. Com a trava fechada, levanta `TravaFechada` e não muda nada (CA-09b)."""
+    """Guarda a lista de compras do prato. Com a trava fechada, levanta `TravaFechada` e não muda nada (CA-09b).
+
+    A compra de um ingrediente que continua na lista é mantida; a do que saiu vai embora junto.
+    """
     prato = prato_de(pratos, candidata)
     trava = avaliar_trava(prato, candidata, cozinha)
     if not trava.liberada or prato is None:
         raise TravaFechada(trava)
-    return _com_prato(pratos, prato.model_copy(update={"lista_de_compras": necessidades}))
+    compras = tuple(c for c in prato.compras if necessidade_de(necessidades, c.ingrediente) is not None)
+    return com_prato(pratos, prato.model_copy(update={"lista_de_compras": necessidades, "compras": compras}))
 
 
-def _candidata_de(candidatas: tuple[Candidata, ...], prato: Prato) -> Candidata | None:
+def candidata_de(candidatas: tuple[Candidata, ...], prato: Prato) -> Candidata | None:
     chave = chave_da_url(prato.url)
     return next((c for c in candidatas if chave_da_url(c.url) == chave), None)
 
@@ -294,7 +307,7 @@ def _lista_sem_trava(prato: Prato, candidatas: tuple[Candidata, ...], cozinha: C
     """Por que a lista deste prato não poderia existir, ou `None` se pode (RNF-05a)."""
     if prato.lista_de_compras is None:
         return None
-    candidata = _candidata_de(candidatas, prato)
+    candidata = candidata_de(candidatas, prato)
     if candidata is None:
         return f"O prato de {prato.url} tem lista de compras e a receita não está registrada."
     trava = avaliar_trava(prato, candidata, cozinha)
@@ -313,7 +326,8 @@ def retirar_listas_sem_trava(
     afetados = tuple(p for p in pratos if _lista_sem_trava(p, candidatas, cozinha) is not None)
     if not afetados:
         return pratos, ()
-    return tuple(p.model_copy(update={"lista_de_compras": None}) if p in afetados else p for p in pratos), afetados
+    sem_lista = {"lista_de_compras": None, "compras": ()}
+    return tuple(p.model_copy(update=sem_lista) if p in afetados else p for p in pratos), afetados
 
 
 def _situacao(prato: Prato, trava: Trava) -> SituacaoDoPrato:
@@ -328,7 +342,7 @@ def _proximo_passo(prato: Prato, trava: Trava) -> str:
         return " ".join(trava.motivos)
     if prato.lista_de_compras is None:
         return f"A cozinha dela dá conta deste prato. A lista de compras pode ser montada com {TOOL_DA_LISTA}."
-    return "A lista de compras está liberada. O preço do que falta ainda não foi levantado."
+    return "A lista de compras está liberada. Falta fechar os ingredientes: correspondência, preço e orçamento."
 
 
 def _descrever_requisito(requisito: Requisito) -> dict[str, str]:
@@ -356,5 +370,5 @@ def descrever_prato(prato: Prato, candidata: Candidata, cozinha: Cozinha) -> dic
 
 
 def descrever_pratos(pratos: tuple[Prato, ...], candidatas: tuple[Candidata, ...], cozinha: Cozinha) -> list[dict[str, Any]]:
-    descritos = ((p, _candidata_de(candidatas, p)) for p in pratos)
+    descritos = ((p, candidata_de(candidatas, p)) for p in pratos)
     return [descrever_prato(p, c, cozinha) for p, c in descritos if c is not None]

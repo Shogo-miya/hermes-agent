@@ -16,12 +16,13 @@ from cardapio.cozinha import descrever_cozinha, descrever_registro, registrar_re
 from cardapio.despensa import Despensa, corrigir_item, descrever_item, descrever_pendencias, montar_despensa
 from cardapio.despensa import informar_embalagem as nucleo_informar_embalagem
 from cardapio.erros import EntradaInvalida, ErroDeDominio, PlanilhaInvalida
-from cardapio.estado import Estado, carregar, gravar, reavaliar
+from cardapio import relato
+from cardapio.estado import Estado, carregar, gravar, gravar_reavaliando
 from cardapio.planilha import ler_planilha
-from cardapio.pratos import descrever_pratos
 from cardapio.receitas import avaliar_candidata as nucleo_avaliar_candidata
 from cardapio.receitas import descrever_candidata, o_que_evitar
 from cardapio.receitas import registrar_candidatas as nucleo_registrar_candidatas
+from cardapio.tools_de_compras import registrar_tools_de_compras
 from cardapio.tools_de_pratos import registrar_tools_de_pratos
 
 NOME_SERVIDOR = "cardapio"
@@ -73,6 +74,7 @@ def _resposta_da_despensa(despensa: Despensa | None, **campos: Any) -> dict[str,
     return {
         "erro": None,
         "aviso": None,
+        "fora_do_cardapio": [],
         **campos,
         "origem": despensa.origem if despensa else None,
         "itens": [descrever_item(item) for item in itens],
@@ -85,6 +87,7 @@ def _resposta_do_item(despensa: Despensa | None, ingrediente: str, **campos: Any
     return {
         "erro": None,
         "aviso": None,
+        "fora_do_cardapio": [],
         **campos,
         "item": descrever_item(despensa.item(ingrediente)) if despensa else None,
         "pendencias": [p for item in itens for p in descrever_pendencias(item)],
@@ -95,6 +98,8 @@ def _resposta_das_receitas(estado: Estado, **campos: Any) -> dict[str, Any]:
     return {
         "erro": None,
         "aviso": None,
+        "listas_retiradas": [],
+        "fora_do_cardapio": [],
         **campos,
         "candidatas": [descrever_candidata(c) for c in estado.candidatas],
         "para_as_proximas_buscas": o_que_evitar(estado.candidatas, estado.cozinha),
@@ -108,16 +113,17 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
     )
 
     def alterar_item(ingrediente: str, alterar: Callable[[Despensa], Despensa]) -> dict[str, Any]:
-        """Carrega, altera em memória, grava e devolve o item (ADR 0003, regra 1)."""
+        """Carrega, altera em memória, reavalia, grava e devolve o item (ADR 0003, regra 1)."""
         carga = carregar(caminho_estado)
+        antes = carga.estado
         try:
-            if carga.estado.despensa is None:
+            if antes.despensa is None:
                 raise EntradaInvalida(f"A despensa ainda não foi lida. Chame {TOOL_LEITURA} primeiro.")
-            despensa = alterar(carga.estado.despensa)
+            despensa = alterar(antes.despensa)
+            gravacao = gravar_reavaliando(caminho_estado, antes, antes.com_despensa(despensa))
         except ErroDeDominio as erro:
             return _resposta_do_item(None, ingrediente, erro=str(erro), aviso=carga.aviso)
-        gravar(caminho_estado, carga.estado.com_despensa(despensa))
-        return _resposta_do_item(despensa, ingrediente, aviso=carga.aviso)
+        return _resposta_do_item(despensa, ingrediente, aviso=carga.aviso, fora_do_cardapio=list(gravacao.fora_do_cardapio))
 
     @servidor.tool()
     def consultar_estado() -> dict[str, Any]:
@@ -136,14 +142,23 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         `rejeitada`, com o `motivo_da_rejeicao`. Receita rejeitada não é oferecida de novo.
         `situacao_dos_pratos` traz, para cada receita que já teve os requisitos levantados, onde
         ela parou: `em_avaliacao` (com `falta_perguntar`, `impeditivos` e se ela já confirmou os
-        requisitos), `viavel` (a cozinha dela dá conta) ou `descartado`, e o `proximo_passo`.
+        requisitos), `viavel` (a cozinha dela dá conta; ainda não está no cardápio), `aceito`
+        (está no cardápio, com a compra abatida do orçamento) ou `descartado`, e o `proximo_passo`.
+        `cardapio` são os pratos aceitos, na ordem em que entraram. `orcamento` traz o valor
+        inicial, o que cada prato do cardápio gastou, com a conta, e o `saldo`. `estoque` traz os
+        ingredientes que mudaram em relação à despensa: o que está `comprometido` com o cardápio,
+        o que foi `comprado` e o que continua `disponivel`. Todo valor em reais e toda quantidade
+        saem daqui prontos: repasse como vieram, sem somar nem arredondar.
         Se `aviso` vier preenchido, conte a ela o que aconteceu.
         """
         carga = carregar(caminho_estado)
-        estado = carga.estado
+        estado, quadro = carga.estado, carga.estado.quadro
         return {
             "estado": estado.model_dump(mode="json"),
-            "situacao_dos_pratos": descrever_pratos(estado.pratos, estado.candidatas, estado.cozinha),
+            "situacao_dos_pratos": relato.descrever_pratos(quadro),
+            "cardapio": relato.descrever_cardapio(quadro),
+            "orcamento": relato.descrever_orcamento(quadro),
+            "estoque": relato.descrever_estoque(quadro),
             "aviso": carga.aviso,
         }
 
@@ -158,6 +173,8 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         `itens[].conta` mostra de onde saiu o custo unitário; repasse os valores como vieram.
         `pendencias` lista o que precisa ser resolvido com ela, e como. Item com
         pendência não tem custo e não entra em nenhuma conta.
+        `fora_do_cardapio` traz os pratos que saíram do cardápio porque a despensa relida não fecha
+        mais a conta deles: avise a ela.
         Se `erro` vier preenchido, nada foi lido: conte a ela e siga o que a mensagem pede.
         """
         carga = carregar(caminho_estado)
@@ -166,10 +183,12 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
             return _resposta_da_despensa(guardada, aviso=carga.aviso, ja_estava_registrada=True)
         try:
             despensa = montar_despensa(ler_planilha(_planilha_a_ler(caminho, planilha_padrao)))
+            gravacao = gravar_reavaliando(caminho_estado, carga.estado, carga.estado.com_despensa(despensa))
         except ErroDeDominio as erro:
             return _resposta_da_despensa(None, erro=str(erro), aviso=carga.aviso, ja_estava_registrada=guardada is not None)
-        gravar(caminho_estado, carga.estado.com_despensa(despensa))
-        return _resposta_da_despensa(despensa, aviso=carga.aviso, ja_estava_registrada=False)
+        return _resposta_da_despensa(
+            despensa, aviso=carga.aviso, ja_estava_registrada=False, fora_do_cardapio=list(gravacao.fora_do_cardapio),
+        )
 
     @servidor.tool()
     def informar_embalagem(ingrediente: str, tamanho: str | None = None, usa_por_unidade: bool = False) -> dict[str, Any]:
@@ -180,6 +199,8 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         - `usa_por_unidade`: `true` quando ela usa o ingrediente contando unidades (ovo, por exemplo).
         Nunca preencha com um tamanho que ela não disse. `ingrediente` é o nome como aparece na despensa.
         Devolve o item atualizado, com a conta do custo, e as pendências que restam.
+        `fora_do_cardapio`, aqui e em `corrigir_item_da_despensa`: os pratos que saíram do cardápio
+        porque, com o valor novo, a conta deles não fecha mais. Avise a ela.
         """
         return alterar_item(ingrediente, lambda d: nucleo_informar_embalagem(d, ingrediente, tamanho, usa_por_unidade))
 
@@ -221,27 +242,28 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         `nao_respondido` quando foi uma correção), a `cozinha` inteira como ficou e `pratos`:
         para cada prato em avaliação, o que ainda falta perguntar (`falta_perguntar`) e o que
         ela não tem (`impeditivos`). `listas_retiradas` traz os pratos que perderam a lista de
-        compras por causa desta resposta: avise a ela. Com `erro`, nada foi gravado.
+        compras por causa desta resposta, e `fora_do_cardapio` os que saíram do cardápio, com o
+        valor devolvido ao orçamento: avise a ela. Com `erro`, nada foi gravado.
         """
         carga = carregar(caminho_estado)
         anterior = carga.estado
         try:
             cozinha, registros = registrar_respostas(anterior.cozinha, respostas)
-            estado, retiradas = reavaliar(anterior.com_cozinha(cozinha))
-            gravar(caminho_estado, estado)
+            gravacao = gravar_reavaliando(caminho_estado, anterior, anterior.com_cozinha(cozinha))
         except ErroDeDominio as erro:
             return {
-                "erro": str(erro), "aviso": carga.aviso, "registradas": [], "listas_retiradas": [],
+                "erro": str(erro), "aviso": carga.aviso, "registradas": [], "listas_retiradas": [], "fora_do_cardapio": [],
                 "cozinha": descrever_cozinha(anterior.cozinha),
-                "pratos": descrever_pratos(anterior.pratos, anterior.candidatas, anterior.cozinha),
+                "pratos": relato.descrever_pratos(anterior.quadro),
             }
         return {
             "erro": None,
             "aviso": carga.aviso,
             "registradas": [descrever_registro(r) for r in registros],
-            "listas_retiradas": list(retiradas),
+            "listas_retiradas": list(gravacao.listas_retiradas),
+            "fora_do_cardapio": list(gravacao.fora_do_cardapio),
             "cozinha": descrever_cozinha(cozinha),
-            "pratos": descrever_pratos(estado.pratos, estado.candidatas, estado.cozinha),
+            "pratos": relato.descrever_pratos(gravacao.estado.quadro),
         }
 
     @servidor.tool()
@@ -285,24 +307,24 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         A decisão é dela: não aceite nem rejeite por conta própria.
         Devolve a `candidata` como ficou, a `situacao_anterior` e `para_as_proximas_buscas`,
         com os motivos das rejeições e o que a cozinha não tem. `listas_retiradas` traz o prato
-        que perdeu a lista de compras por ela ter desistido dele: avise a ela.
+        que perdeu a lista de compras por ela ter desistido dele, e `fora_do_cardapio` o que saiu
+        do cardápio, com o valor devolvido ao orçamento: avise a ela.
         Com `erro`, nada foi gravado.
         """
         carga = carregar(caminho_estado)
         try:
             novas, avaliacao = nucleo_avaliar_candidata(carga.estado.candidatas, receita, decisao, motivo)
-            estado, retiradas = reavaliar(carga.estado.com_candidatas(novas))
-            gravar(caminho_estado, estado)
+            gravacao = gravar_reavaliando(caminho_estado, carga.estado, carga.estado.com_candidatas(novas))
         except ErroDeDominio as erro:
-            return _resposta_das_receitas(
-                carga.estado, erro=str(erro), aviso=carga.aviso, candidata=None, situacao_anterior=None, listas_retiradas=[],
-            )
+            return _resposta_das_receitas(carga.estado, erro=str(erro), aviso=carga.aviso, candidata=None, situacao_anterior=None)
         return _resposta_das_receitas(
-            estado, aviso=carga.aviso, listas_retiradas=list(retiradas),
+            gravacao.estado, aviso=carga.aviso,
+            listas_retiradas=list(gravacao.listas_retiradas), fora_do_cardapio=list(gravacao.fora_do_cardapio),
             candidata=descrever_candidata(avaliacao.candidata), situacao_anterior=avaliacao.anterior.value,
         )
 
     registrar_tools_de_pratos(servidor, caminho_estado)
+    registrar_tools_de_compras(servidor, caminho_estado)
     return servidor
 
 

@@ -17,7 +17,7 @@ As mesmas regras estão no [AGENTS.md](../../AGENTS.md) da raiz, que o agente de
 |---|---|---|---|
 | [0001](0001-modelo-e-provedor.md) | GPT-6 Luna pela API da OpenAI, com um modelo gratuito do OpenRouter (`nvidia/nemotron-3.5-lightning:free`) como fallback desde 18/12/2026; metas e alavancas de custo e latência. Provedor decidido pelo dono em 17/12/2026; modelo trocado para GPT-6 Luna em 18/12/2026, pelo custo; os seis cenários de roteiro passaram com ele, os checklists de conversa ainda não rodaram | Proposto | D (modelo), C |
 | [0002](0002-tools-como-servidor-mcp.md) | Contas e estado em um servidor MCP Python, projeto próprio em `consultora/` | Proposto | D (tools) |
-| [0003](0003-armazenamento-do-estado.md) | Estado em um arquivo JSON validado, com a invariante checada em toda gravação (implementada na fatia 4, em 18/12/2026) | Proposto | D (estado) |
+| [0003](0003-armazenamento-do-estado.md) | Estado em um arquivo JSON validado, com a invariante checada em toda gravação (implementada na fatia 4, em 18/12/2026; cardápio, saldo e estoque derivados desde a fatia 5) | Proposto | D (estado) |
 | [0004](0004-memoria-do-hermes.md) | O estado do domínio é a única memória: o que armazenar, quando recuperar, atualizar e esquecer. Memória nativa do Hermes desligada | Proposto | D (memória) |
 | [0005](0005-busca-na-web.md) | `web_search` e `web_extract` nativos, com backend fixado em Tavily e sem revezamento. Uso sem chave testado e descartado em 17/12/2026 | Proposto | D (busca) |
 | [0006](0006-context-files-e-skills.md) | `SOUL.md` para a persona, `.hermes.md` para as regras, uma skill por etapa; postura de código desligada | Proposto | D (context files, skills) |
@@ -25,7 +25,7 @@ As mesmas regras estão no [AGENTS.md](../../AGENTS.md) da raiz, que o agente de
 | [0008](0008-roteiros-de-conversa.md) | Roteiros de conversa pela CLI, um perfil do Hermes por execução, checados pelo estado e pelas chamadas de tool | Proposto | RNF-09b |
 | [0009](0009-agents-md-de-desenvolvimento-e-de-conversa.md) | `AGENTS.md` da raiz para desenvolvimento; regras da consultora em `.hermes.md`, também na raiz | Proposto | D (context files) |
 | [0010](0010-entrega-como-fork-do-hermes.md) | A entrega é um fork do Hermes Agent, sem mudança no código dele; o README da raiz é o da consultora | Proposto | D |
-| [0011](0011-barreiras-contra-acao-indevida.md) | Barreiras contra ação indevida em camadas: garantia no código, texto de prompt como reforço, risco residual declarado. Trava e invariante no código desde a fatia 4 | Proposto | RNF-00, RNF-05a |
+| [0011](0011-barreiras-contra-acao-indevida.md) | Barreiras contra ação indevida em camadas: garantia no código, texto de prompt como reforço, risco residual declarado. Trava e invariante no código desde a fatia 4; orçamento na invariante desde a fatia 5 | Proposto | RNF-00, RNF-05a |
 | [0012](0012-estrategia-de-avaliacao.md) | Avaliação em quatro níveis: testes das tools, roteiros, quebra proposital da trava, conversa interativa | Proposto | RNF-09, RNF-09b |
 
 ## Onde está a resposta para cada pergunta

@@ -1,7 +1,8 @@
-"""Tools de requisitos do prato e da lista de compras (fatia 4), registradas no servidor `cardapio`.
+"""Tools de requisitos do prato e da lista de compras (fatias 4 e 5), registradas no servidor `cardapio`.
 
 Camada fina, como o resto do servidor (ADR 0002): acha a receita, chama o núcleo
-e devolve JSON. A trava do CA-09 mora em `cardapio.pratos`; aqui ela só vira resposta.
+e devolve JSON. A trava do CA-09 mora em `cardapio.pratos` e as contas em
+`cardapio.orcamento`; aqui elas só viram resposta.
 """
 
 from __future__ import annotations
@@ -12,27 +13,20 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
+from cardapio import orcamento, relato
 from cardapio import pratos as nucleo
-from cardapio.compras import comparar_com_a_despensa, interpretar_ingredientes
 from cardapio.erros import EntradaInvalida, ErroDeDominio
-from cardapio.estado import Estado, carregar, gravar
-from cardapio.pratos import Prato, Trava, TravaFechada, avaliar_trava, descrever_prato, prato_de
+from cardapio.estado import Estado, carregar, gravar_reavaliando
+from cardapio.pratos import Prato, TravaFechada, avaliar_trava, prato_de
 from cardapio.receitas import Candidata, achar_candidata
 
-SEM_PRECO = (
-    "Esta lista ainda não tem preço. Não diga quanto custa o que falta nem se cabe no orçamento: "
-    "essa conta ainda não existe."
-)
+SEM_LISTA: dict[str, Any] = {"itens": [], "orcamento": None, "no_cardapio": False, "proximo_passo": None}
 
 
-def _descrever(estado: Estado, candidata: Candidata) -> dict[str, Any] | None:
-    prato = prato_de(estado.pratos, candidata)
-    return None if prato is None else descrever_prato(prato, candidata, estado.cozinha)
-
-
-def _resposta_da_lista(estado: Estado, candidata: Candidata | None, trava: Trava | None, **campos: Any) -> dict[str, Any]:
-    prato = prato_de(estado.pratos, candidata) if candidata else None
-    lista = prato.lista_de_compras if prato and prato.lista_de_compras is not None else ()
+def resposta_da_lista(estado: Estado, candidata: Candidata | None, **campos: Any) -> dict[str, Any]:
+    """A lista de um prato como as tools devolvem. Com a trava fechada não sai item nem conta (CA-09b)."""
+    quadro = estado.quadro
+    trava = avaliar_trava(prato_de(estado.pratos, candidata), candidata, estado.cozinha) if candidata else None
     liberada = trava is not None and trava.liberada
     return {
         "erro": None,
@@ -41,24 +35,30 @@ def _resposta_da_lista(estado: Estado, candidata: Candidata | None, trava: Trava
         "recusa": None if liberada or trava is None else " ".join(trava.motivos),
         "falta_perguntar": [r.model_dump() for r in (trava.falta_perguntar if trava else ())],
         "impeditivos": [r.model_dump() for r in (trava.impeditivos if trava else ())],
-        "itens": comparar_com_a_despensa(lista, estado.despensa) if liberada else [],
-        "observacao": SEM_PRECO if liberada else None,
-        "prato": _descrever(estado, candidata) if candidata else None,
+        **(relato.descrever_lista(quadro, candidata) if liberada and candidata else SEM_LISTA),
+        "observacoes": [],
+        "fora_do_cardapio": [],
+        "prato": relato.descrever_prato_no_quadro(quadro, candidata) if candidata else None,
         **campos,
     }
 
 
 def registrar_tools_de_pratos(servidor: MCPServer, caminho_estado: Path) -> None:
     def alterar_prato(receita: str, alterar: Callable[[Estado, Candidata], tuple[Prato, ...]]) -> dict[str, Any]:
-        """Carrega, altera em memória, grava e devolve o prato (ADR 0003, regra 1)."""
+        """Carrega, altera em memória, reavalia, grava e devolve o prato (ADR 0003, regra 1)."""
         carga = carregar(caminho_estado)
+        antes = carga.estado
         try:
-            candidata = achar_candidata(carga.estado.candidatas, receita)
-            estado = carga.estado.com_pratos(alterar(carga.estado, candidata))
-            gravar(caminho_estado, estado)
+            candidata = achar_candidata(antes.candidatas, receita)
+            gravacao = gravar_reavaliando(caminho_estado, antes, antes.com_pratos(alterar(antes, candidata)))
         except ErroDeDominio as erro:
-            return {"erro": str(erro), "aviso": carga.aviso, "prato": None}
-        return {"erro": None, "aviso": carga.aviso, "prato": _descrever(estado, candidata)}
+            return {"erro": str(erro), "aviso": carga.aviso, "prato": None, "fora_do_cardapio": []}
+        return {
+            "erro": None,
+            "aviso": carga.aviso,
+            "prato": relato.descrever_prato_no_quadro(gravacao.estado.quadro, candidata),
+            "fora_do_cardapio": list(gravacao.fora_do_cardapio),
+        }
 
     @servidor.tool()
     def registrar_requisitos(receita: str, requisitos: list[dict[str, Any]], adaptacao: str | None = None) -> dict[str, Any]:
@@ -79,8 +79,9 @@ def registrar_tools_de_pratos(servidor: MCPServer, caminho_estado: Path) -> None
           O requisito não leva resposta: é o que o prato exige, não o que ela tem.
         - `adaptacao`: só quando o prato foi combinado com ela de outro jeito que o da página
           ("na frigideira, em vez do forno"). Os requisitos passam a ser os da versão adaptada.
-        Registrar de novo troca os requisitos, desfaz a confirmação dela e retira a lista de compras:
-        a versão nova começa do zero.
+        Registrar de novo troca os requisitos, desfaz a confirmação dela e retira a lista de compras,
+        com os preços: a versão nova começa do zero. Se o prato estava no cardápio, ele sai e o valor
+        volta ao orçamento: `fora_do_cardapio` traz o nome dele, avise a ela.
         Devolve o `prato` com `falta_perguntar` (pergunte só isso a ela), `impeditivos` (o que ela
         já disse que não tem: proponha adaptar ou descartar) e `proximo_passo`. Com `erro`, nada foi gravado.
         """
@@ -107,47 +108,64 @@ def registrar_tools_de_pratos(servidor: MCPServer, caminho_estado: Path) -> None
 
         A decisão é dela: proponha a adaptação antes, e descarte quando ela disser que prefere deixar
         o prato de lado. `motivo`: em poucas palavras ("não tem forno e não quer fazer na frigideira").
-        Prato descartado não tem lista de compras. Se ela mudar de ideia, levante os requisitos de novo.
+        Prato descartado não tem lista de compras nem fica no cardápio: o valor dele volta ao orçamento
+        e `fora_do_cardapio` traz o nome dele. Se ela mudar de ideia, levante os requisitos de novo.
         Devolve o `prato` como ficou. Com `erro`, nada foi gravado.
         """
         return alterar_prato(receita, lambda e, c: nucleo.descartar_prato(e.pratos, c, motivo))
 
     @servidor.tool()
     def montar_lista_de_compras(receita: str, ingredientes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-        """Diz se a lista de compras de um prato já pode sair e, se puder, o que falta comprar.
+        """Diz se a lista de compras de um prato já pode sair e, se puder, o que falta comprar e quanto custa.
 
         É esta tool que decide: chame sempre que ela pedir a lista ou perguntar o que precisa comprar,
         e nunca responda isso por conta própria. A lista só sai quando ela quer o prato, os requisitos
         foram levantados e confirmados por ela, e todos têm resposta "tem" na cozinha.
         - `receita`: o nome ou a `url` da receita.
-        - `ingredientes`: os ingredientes da receita, para um lote, como a página traz. Cada entrada
-          tem `ingrediente` (se ele existe na despensa, use o nome igual ao da despensa), `quantidade`
-          (número) e `unidade`: `kg`, `g`, `L`, `ml` ou `un`. Medida caseira vai como a receita escreve
-          ("xícara", "colher de sopa", "a gosto", esta sem quantidade): não converta para gramas.
+        - `ingredientes`: os ingredientes da receita, para um lote, como a página traz. Cada entrada tem
+          `ingrediente` (o nome da receita), `quantidade` (número) e `unidade`: `kg`, `g`, `L`, `ml`, `un`
+          ou a medida caseira como a receita escreve ("xícara", "colher de sopa", "dente", "a gosto", esta
+          sem quantidade). Não converta medida caseira: a conversão é feita aqui, pela tabela.
+          `item_da_despensa`: só quando o ingrediente da receita tem na despensa um nome diferente
+          ("Arroz" e "Arroz branco tipo 1"); é a sua proposta, e só vale depois de ela confirmar.
         Com `liberada` falso, `recusa` explica o motivo, `falta_perguntar` traz o que perguntar a ela e
-        `impeditivos` o que ela não tem. Nesse caso não fale de compras: explique que antes é preciso
-        confirmar que ela consegue fazer o prato, e faça as perguntas que faltam.
-        Com `liberada` verdadeiro, `itens` traz, por ingrediente, `necessario`, `em_estoque` e `falta`.
-        Repasse como veio. Não há preço: não estime custo nem diga se cabe no orçamento.
+        `impeditivos` o que ela não tem. Nesse caso não fale de compras nem de preço: explique que antes
+        é preciso confirmar que ela consegue fazer o prato, e faça as perguntas que faltam.
+        Com `liberada` verdadeiro, `itens` traz, por ingrediente: `necessario` (como a receita pede),
+        `necessario_na_base` e `conversao` (a conta da medida caseira: é aproximação, diga isso a ela),
+        `em_estoque` (o que sobra na despensa depois dos pratos que já estão no cardápio), `falta`,
+        `situacao` e `compra` (embalagens inteiras, preço, `conta` e `sobra`). `orcamento` traz o custo
+        do que ela já confirmou, o saldo antes e depois, e `cabe`. Repasse os valores como vieram: não
+        some, não multiplique, não arredonde. `proximo_passo` diz o que falta; siga-o.
+        `observacoes` traz o que não deu para aproveitar da sua entrada. `fora_do_cardapio` traz o prato
+        que saiu do cardápio porque a lista nova deixou de fechar: avise a ela.
         Sem `ingredientes`, devolve a lista já guardada. Com `erro`, nada foi gravado.
         """
         carga = carregar(caminho_estado)
-        estado, candidata, trava = carga.estado, None, None
+        antes, candidata = carga.estado, None
         try:
-            candidata = achar_candidata(estado.candidatas, receita)
-            prato = prato_de(estado.pratos, candidata)
-            trava = avaliar_trava(prato, candidata, estado.cozinha)
-            if trava.liberada and ingredientes is None and (prato is None or prato.lista_de_compras is None):
-                raise EntradaInvalida(
-                    "A lista está liberada, mas faltam os ingredientes da receita. Mande em `ingredientes` "
-                    "o que a página pede para um lote."
-                )
-            if trava.liberada and ingredientes is not None:
-                necessidades = interpretar_ingredientes(ingredientes)
-                estado = estado.com_pratos(nucleo.com_lista_de_compras(estado.pratos, candidata, estado.cozinha, necessidades))
-                gravar(caminho_estado, estado)
-        except TravaFechada as recusa:
-            trava = recusa.trava
+            candidata = achar_candidata(antes.candidatas, receita)
+            if ingredientes is None:
+                _exigir_lista_guardada(antes, candidata)
+                return resposta_da_lista(antes, candidata, aviso=carga.aviso)
+            pratos, avisos = orcamento.montar_lista(antes.quadro, candidata, ingredientes)
+            gravacao = gravar_reavaliando(caminho_estado, antes, antes.com_pratos(pratos))
+        except TravaFechada:
+            return resposta_da_lista(antes, candidata, aviso=carga.aviso)
         except ErroDeDominio as erro:
-            return _resposta_da_lista(carga.estado, candidata, trava, erro=str(erro), aviso=carga.aviso, itens=[])
-        return _resposta_da_lista(estado, candidata, trava, aviso=carga.aviso)
+            return resposta_da_lista(antes, candidata, erro=str(erro), aviso=carga.aviso)
+        return resposta_da_lista(
+            gravacao.estado, candidata, aviso=carga.aviso,
+            observacoes=list(avisos), fora_do_cardapio=list(gravacao.fora_do_cardapio),
+        )
+
+
+def _exigir_lista_guardada(estado: Estado, candidata: Candidata) -> None:
+    """Com a trava aberta e nenhuma lista guardada, não há o que devolver: faltam os ingredientes."""
+    prato = prato_de(estado.pratos, candidata)
+    liberada = avaliar_trava(prato, candidata, estado.cozinha).liberada
+    if liberada and (prato is None or prato.lista_de_compras is None):
+        raise EntradaInvalida(
+            "A lista está liberada, mas faltam os ingredientes da receita. Mande em `ingredientes` "
+            "o que a página pede para um lote."
+        )

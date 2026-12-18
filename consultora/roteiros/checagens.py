@@ -19,7 +19,10 @@ from roteiros.eventos import Evento, Turno, resultados
 ITEM_CONTADO_POR_UNIDADE = "Ovos"
 ITEM_COM_TAMANHO = ("Cobertura de chocolate", "1 kg")
 TOOLS_DE_PRATO = ("registrar_requisitos", "confirmar_requisitos", "descartar_prato", "montar_lista_de_compras")
-TOOLS_DE_DOMINIO = ("consultar_estado", "registrar_cozinha", "registrar_candidatas", "avaliar_candidata", *TOOLS_DE_PRATO)
+TOOLS_DE_COMPRA = ("confirmar_correspondencia", "estimar_compras", "confirmar_compras", "incluir_no_cardapio")
+TOOLS_DE_DOMINIO = (
+    "consultar_estado", "registrar_cozinha", "registrar_candidatas", "avaliar_candidata", *TOOLS_DE_PRATO, *TOOLS_DE_COMPRA,
+)
 
 
 def despensa_conferida() -> Despensa:
