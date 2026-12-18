@@ -20,7 +20,7 @@ O que o estado guarda, e o critério que pede cada item:
 | Pratos | Requisitos da versão atual do prato, se ela os confirmou, e a situação (em avaliação, viável, descartado, aceito) | CA-07b, CA-07c, CA-07d, CA-09c |
 | Ingredientes | Correspondência entre ingrediente da receita e item da planilha, com a marca de confirmada por ela | CA-11b |
 | Compras | Por prato: item, embalagem inteira, preço estimado e preço confirmado por ela | CA-12, CA-12b |
-| Preço | CMV calculado e cenário de preço que ela escolheu | CA-16, CA-21 |
+| Preço | Rendimento que ela confirmou e preço de venda que ela escolheu. O CMV e o lucro são derivados (regra 5; ver "Fatia 6") | CA-16, CA-16b, CA-21 |
 | Orçamento | Valor inicial (R$ 80,00) | CA-13 |
 
 O volume é mínimo: uma usuária, uma cozinha, poucos pratos. Não há concorrência (seção 5 da spec).
@@ -108,7 +108,12 @@ Fatia 5 (18/12/2026): o orçamento e o estoque entre pratos existem (`consultora
 - **Uma correção dela continua sendo sempre gravada.** `gravar_reavaliando` retira a lista de quem perdeu a trava e tira do cardápio quem deixou de fechar, antes de gravar; a tool devolve os dois grupos. O teste nomeado do RNF-09 "resposta corrigida para 'não tem' depois da liberação" está completo: a lista sai, as compras saem e o saldo volta a R$ 80,00.
 - Um arquivo de estado das fatias 0 a 4 continua legível: os campos novos têm padrão vazio, e a versão do schema segue em 1.
 
-Ainda não existe: os grupos de CMV e preço da tabela (fatia 6).
+Fatia 6 (18/12/2026): o CMV e o preço existem (`consultora/cardapio/cmv.py`, `preco.py` e `relato_de_preco.py`; testes em `consultora/tests/test_cmv.py`, `test_preco.py` e `test_servidor_preco.py`). O que a fatia definiu, dentro dessa decisão:
+
+- O prato ganhou dois campos: `rendimento_confirmado` (as porções de um lote, como ela disse) e `preco_escolhido` (o preço de venda de uma porção). São as duas decisões dela nesta etapa.
+- **O CMV não é guardado**, nem o preço mínimo, os cenários ou o lucro (regra 5). A tabela do contexto falava em "CMV calculado"; como na situação do prato (fatia 4), a regra 5 pesou mais. O CMV sai do cardápio percorrido na ordem, das compras e da despensa, então uma correção de preço de ingrediente, de despensa ou de rendimento refaz o custo e o lucro sem lógica de atualização.
+- **A invariante ganhou a parte do preço.** Preço escolhido em prato fora do cardápio é violação (CA-15). `reavaliar` tira o preço do prato que saiu do cardápio, na mesma gravação; o rendimento confirmado fica, porque é um fato sobre a receita na cozinha dela.
+- Um arquivo de estado das fatias 0 a 5 continua legível: os campos novos têm padrão vazio, e a versão do schema segue em 1.
 
 ## Em aberto
 

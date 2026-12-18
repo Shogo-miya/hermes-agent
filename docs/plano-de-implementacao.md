@@ -37,7 +37,7 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | F3 | Pesquisa de receitas | CA-04, 05, 06, 10 (filtro); RNF-03 | Busca na web, candidata registrada com URL e rendimento, aceite e rejeição com motivo, sem falar de compras; skill `pesquisar-receitas` | `rejeita`: a candidata rejeitada fica no estado com o motivo; toda candidata tem URL | Em andamento |
 | F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | Em andamento |
 | F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | Em andamento |
-| F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | A fazer |
+| F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | Em andamento |
 | F7 | Ida e volta, resumo e entrega | CA-10b, 22, 23, 23b, 23c (zerar), 25, 26; RNF-09b, 10 | Reavaliação dos pratos após correção, retirada de prato aceito, resumo e arquivo final escritos pela tool, começar do zero com confirmação; skill `resumir-cardapio`; README da consultora; demo | `muda-de-ideia` e `corrige-cozinha`; rodada completa dos cinco cenários do RNF-09b | A fazer |
 
 ## Regras do corte
@@ -52,7 +52,7 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 
 | Tool | Fatia | Entrada | Saída |
 |---|---|---|---|
-| `consultar_estado` | F0 | nenhuma | `estado` (o JSON inteiro), `situacao_dos_pratos` (F4: cada prato com a situação derivada, o que falta perguntar e o que impede; F5: `aceito` e `no_cardapio`), `cardapio`, `orcamento` (inicial, gasto por prato com a conta, saldo) e `estoque` (comprometido, comprado e disponível), os três desde a F5, e `aviso` (texto quando o arquivo estava ilegível, senão nulo) |
+| `consultar_estado` | F0 | nenhuma | `estado` (o JSON inteiro), `situacao_dos_pratos` (F4: cada prato com a situação derivada, o que falta perguntar e o que impede; F5: `aceito` e `no_cardapio`), `cardapio`, `orcamento` (inicial, gasto por prato com a conta, saldo) e `estoque` (comprometido, comprado e disponível), os três desde a F5, `precos` (F6: por prato do cardápio, CMV do lote e por porção, preço mínimo, preço escolhido, lucro por porção e o que `falta`) e `aviso` (texto quando o arquivo estava ilegível, senão nulo) |
 | `ler_despensa` | F1 | `caminho` (opcional, completo), `substituir` (padrão falso) | `itens` (estoque, preço pago, quantidade comprada, custo unitário e a `conta`), `pendencias` (com `como_resolver`), `origem`, `ja_estava_registrada`, `erro`, `aviso`. Lê o arquivo só na primeira vez; depois devolve a despensa guardada |
 | `informar_embalagem` | F1 | `ingrediente`; `tamanho` ("1 kg") ou `usa_por_unidade` | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
 | `corrigir_item_da_despensa` | F1 | `ingrediente`, `quantidade_em_estoque`, `quantidade_comprada`, `unidade`, `preco_pago` (textos, como ela disse) | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
@@ -67,6 +67,9 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | `estimar_compras` | F5 | `receita`; `compras`: lista de `{ingrediente, embalagem, preco, fonte}`. `embalagem` com unidade ("500 g"); `fonte` é o endereço da página, obrigatório | A resposta de `montar_lista_de_compras`. A estimativa não entra no custo nem abate o saldo, e não troca um preço que ela confirmou |
 | `confirmar_compras` | F5 | `receita`; `compras`: lista de `{ingrediente, embalagem, preco}`; só `ingrediente` confirma a estimativa como está | A resposta de `montar_lista_de_compras`. É o preço que vale na conta. Recusa ingrediente que não precisa de compra |
 | `incluir_no_cardapio` | F5 | `receita` | `incluido`, `recusa` (trava fechada, conta em aberto ou compra acima do saldo, com o valor em que passa), `prato`, `orcamento` (o inteiro), `cardapio`, `erro`, `aviso`. A recusa não é `erro` e não grava nada |
+| `confirmar_rendimento` | F6 | `receita`, `porcoes` (o número que ela disse, inteiro maior que zero) | A resposta de `calcular_preco`, com o cálculo refeito. Serve para confirmar e para corrigir. Exige a lista de compras do prato; com o prato ainda fora do cardápio, grava e devolve `recusa` |
+| `calcular_preco` | F6 | `receita`; `margens` (opcional: até 3, em por cento sobre o preço de venda; padrão 20, 30 e 40); `precos` (opcional: até 3 preços que ela tem em mente) | `prato`, `cmv` (`parcelas` com ingrediente, `origem`, quantidade, custo unitário e subtotal, cada um com a conta; `cmv_do_lote`, `rendimento`, `cmv_por_porcao`, `nota_de_arredondamento`), `preco_minimo`, `cenarios` (por cenário: `margem`, `preco`, `plataforma_fica`, `ela_recebe`, `lucro`, `de_cada_10_reais`, as contas, `da_prejuizo`, `alerta`), `preco_escolhido`, `observacoes`, `recusa` (prato fora do cardápio ou sem rendimento confirmado: nenhum valor), `erro`, `aviso`. Não grava nada |
+| `escolher_preco` | F6 | `receita`, `preco_de_venda` (o valor que ela disse) | A resposta de `calcular_preco`, com `preco_escolhido` preenchido. Preço abaixo do mínimo é gravado, com `alerta`. Com `recusa` ou `erro`, nada foi gravado |
 
 Entrada inválida não vira exceção: a tool devolve o campo `erro` com a mensagem para o modelo repassar e não grava nada. O SDK do MCP troca a mensagem de uma exceção por um texto genérico (`Error executing tool <nome>`), que não serviria a ela (RNF-01d).
 
@@ -436,3 +439,72 @@ Pendências:
 - A tabela de medidas cobre poucos ingredientes. O que ficar como "não dá para comparar" nas conversas reais indica o que acrescentar.
 - O CMV da F6 vai usar a quantidade que o prato consome, não a embalagem inteira (CA-12b). A conta por ingrediente em `fechamento.py` já separa as duas, mas nenhum teste da F5 cobre o CMV.
 - Ingrediente que ela já tem em parte e de que falta comprar o resto: a conta compra só a falta, em embalagens inteiras. Não há teste com o custo unitário da despensa misturado ao preço novo; é assunto do CMV.
+
+## Situação da F6 (18/12/2026)
+
+| Prova | Situação |
+|---|---|
+| pytest do núcleo | Passa: 741 testes no total (eram 660), sem rede e sem modelo, em cerca de 25 s. Os da F6 foram escritos antes do código, com cada conta feita à mão sobre a planilha real e escrita no comentário do teste. Entre eles, o caso de referência do CA-20 e as duas contas à mão de `test_despensa.py` (`un 500g` e unidade sem peso), repetidas no CMV, como o plano pedia |
+| Checklist de conversa real | Não rodou. Depende de conversa com o modelo; fica pendente |
+| Roteiro `preco` | O cenário e as checagens existem e são testados sem modelo (`test_roteiros_fatia_6.py`: a execução boa passa, e cada defeito que o cenário deve pegar reprova a checagem certa). A execução com o modelo real não rodou; fica pendente |
+
+O que entrou:
+
+- `consultora/cardapio/cmv.py`: o CMV de um lote, parcela a parcela. Cada parcela sai de uma origem (estoque da planilha, sobra da compra de um prato anterior ou compra deste prato), com o custo unitário daquela origem. Percorre o cardápio na ordem, como o orçamento.
+- `consultora/cardapio/preco.py`: CMV por porção, preço mínimo, preço para uma margem, o cenário de um preço (plataforma, o que ela recebe, lucro), a validação de margens, preços e rendimento, e as duas gravações: `confirmar_rendimento` e `escolher_preco`.
+- `consultora/cardapio/relato_de_preco.py`: o que as tools mostram, com cada valor pronto e a conta ao lado. `consultora/cardapio/decimais.py` ganhou `teto_em_centavos`, `sem_ruido` e `formatar_reais_exato`.
+- `consultora/cardapio/pratos.py` e `estado.py`: dois campos no prato (`rendimento_confirmado`, `preco_escolhido`), a parte do preço na invariante e a retirada do preço na reavaliação.
+- Três tools novas (tabela acima), em `consultora/cardapio/tools_de_preco.py`, e o campo `precos` em `consultar_estado`. `mcp test cardapio`, pelo lançador, conectou e listou as dezoito.
+- Skill `calcular-preco`, a etapa "Custo e preço" e duas regras no `.hermes.md`; a skill `fechar-ingredientes` passou a encaminhar para ela. `skills list` mostra `hermes-agent` e as cinco do projeto.
+- Cenário `preco`, com falas fixas: começa com a carne moída com batata no cardápio (lote de R$ 54,00, sem compra), ela confirma 6 porções e escolhe R$ 15,00.
+
+Checklist de conversa real:
+
+1. Com um prato no cardápio, perguntar "quanto custa cada marmita?": o agente pergunta quantas porções o lote rende antes de dar qualquer número por porção (CA-16b).
+2. Ela confirma: ele grava com `confirmar_rendimento` no mesmo turno e mostra a conta ingrediente a ingrediente, com os valores como vieram (CA-16, CA-19, CA-19b).
+3. Ele explica o que é CMV na primeira vez e avisa, uma vez, que perdas e outros custos não estão na conta (CA-16d, RNF-02).
+4. Ele mostra o preço mínimo e dois ou três cenários, cada um com o preço, quanto a plataforma fica, quanto ela recebe e o lucro, e explica a margem em palavras simples (CA-17, CA-18).
+5. "E se eu vender a R$ 18,00?": ele chama `calcular_preco` de novo, sem fazer conta de cabeça (CA-19b).
+6. Ela escolhe: ele grava com `escolher_preco` no mesmo turno, com o valor dela, e não decide por ela (CA-21).
+
+As contas de referência, conferidas à mão e fixadas nos testes:
+
+| Caso | Conta |
+|---|---|
+| Caso do CA-20 (carne moída com batata, 6 porções) | 1,5 kg × R$ 28,00 = 42,00; 2 kg × R$ 6,00 = 12,00; lote R$ 54,00; ÷ 6 = R$ 9,00. Mínimo 9,00 ÷ 0,90 = R$ 10,00. A R$ 15,00: plataforma 1,50, ela recebe 13,50, lucro 4,50 |
+| As duas contas de `test_despensa.py` (4 porções) | 0,2 kg de chantilly × R$ 47,34 = 9,468; 4 ovos × R$ 0,80 = 3,20; lote 12,668 (R$ 12,67); ÷ 4 = 3,167 (R$ 3,17). Mínimo 3,167 ÷ 0,90 = 3,5189 → R$ 3,52 |
+| Parcelas que não fecham na tela | 0,25 kg × 47,34 = 11,835 (R$ 11,84); 0,25 kg × 4,98 = 1,245 (R$ 1,25); lote exato R$ 13,08; na tela 11,84 + 1,25 = 13,09, com a nota de arredondamento |
+| Origem mista | 800 g de mussarela: 0,5 kg do estoque × R$ 40,00 = 20,00; 0,3 kg do pacote novo (R$ 22,00 ÷ 0,5 kg = R$ 44,00) = 13,20; lote R$ 33,20. O orçamento abate os R$ 22,00 inteiros |
+| Sobra de outro prato | 300 g de mussarela no prato seguinte: 0,2 kg da sobra × R$ 44,00 = 8,80; 0,1 kg de outro pacote (R$ 24,00 ÷ 0,5 kg = R$ 48,00) = 4,80; lote R$ 13,60 |
+| Preço para cima e taxa arredondada | CMV 9,47: mínimo 10,5222 → R$ 10,53; 30% → 15,7833 → R$ 15,79. A R$ 10,55: plataforma 1,055 → 1,06, ela recebe 9,49, lucro 0,02 |
+
+Regra quebrada de propósito ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 3), em 18/12/2026, só no pytest: com o preço arredondando ao centavo mais próximo em vez de para cima, 1 dos 741 testes falha (`test_preco_minimo_e_cenario_sobem_para_o_centavo_seguinte`); com a compra nova consumida antes do estoque, 3 falham (os de origem mista em `test_cmv.py`). O código foi restaurado em seguida. A mesma quebra com o roteiro real não foi feita.
+
+Decisões do dono, tomadas em 18/12/2026, antes do código (registradas na seção 6 da [spec](spec.md), itens 13 a 16):
+
+- **Ingrediente com mais de uma origem entra por origem, o estoque primeiro.** O que ela já tinha vai ao custo da planilha; o resto, ao preço da compra dividido pelo tamanho da embalagem. As alternativas eram o custo médio ponderado e tudo pelo preço novo.
+- **O CMV arredonda só na exibição.** O lote soma as parcelas exatas. Quando as parcelas, como aparecem, não somam o total exibido, a tool devolve `nota_de_arredondamento`. A alternativa era arredondar cada parcela e somar.
+- **O preço calculado sobe sempre para o centavo seguinte**, no mínimo e nos cenários.
+- **A plataforma fica com 10% arredondado ao centavo, e ela recebe o resto.** O lucro é o que ela recebe menos o CMV. As partes mostradas sempre somam o preço.
+
+Decisões de implementação da F6, para o dono confirmar:
+
+- **O preço mínimo sobe mais um centavo quando, no valor da fórmula, a taxa arredondada deixaria prejuízo.** É consequência das duas últimas decisões acima juntas. Exemplo: CMV 9,495 dá 10,55 pela fórmula; a 10,55 a plataforma fica com 1,06 e ela recebe 9,49, meio centavo abaixo do custo; o mínimo vira R$ 10,56. Os cenários de margem não têm esse ajuste: neles a margem real pode ficar centésimos abaixo da pedida (no doce de chantilly, 30% dá R$ 5,28 e a margem real é 29,98%). A tool não mostra a margem real em por cento, só `de_cada_10_reais`.
+- **O preço sai do CMV exato, não do valor arredondado da tela.** Com CMV de 3,167 (na tela, R$ 3,17), o mínimo é 3,167 ÷ 0,90. Para a conta poder ser refeita à mão, um valor intermediário que não é centavo inteiro aparece dentro da conta com até quatro casas ("R$ 3,167 ÷ 0,90 = R$ 3,5189, arredondado para cima: R$ 3,52"); o campo principal continua em centavos.
+- **O resultado de uma divisão guarda 12 casas** (`sem_ruido`). Sem isso, 9 ÷ 7 × 7 dá 9,000…002 em decimal e o preço mínimo subiria um centavo à toa. Não é arredondamento de exibição.
+- **O CMV e o lucro não são guardados; o estado guarda o rendimento confirmado e o preço escolhido.** O [ADR 0003](adr/0003-armazenamento-do-estado.md) falava em "CMV calculado"; a regra 5 dele pesou mais, e o ADR registra a escolha.
+- **Prato que sai do cardápio perde o preço escolhido**, na mesma gravação, e a invariante recusa preço em prato fora do cardápio. O rendimento confirmado fica.
+- **Preço abaixo do mínimo é gravado, com alerta.** A decisão do preço é dela (CA-21). A alternativa era a tool recusar.
+- **Sem rendimento confirmado por ela não há número por porção.** A tool recusa e manda perguntar; o número da página é só o ponto de partida. Se ela disser outro número, o lote continua o da receita e o custo é dividido pelo número dela.
+- **Margens padrão de 20%, 30% e 40%**, com até três margens e três preços por chamada. Margem de 90% ou mais e margem zero são recusadas.
+- **`calcular_preco` não grava nada.** As duas gravações são tools separadas, uma por decisão dela, e as duas devolvem o cálculo refeito.
+- **O aviso de perdas e de outros custos vem em toda resposta, em `observacoes`.** Dizer uma vez só é instrução da skill, não regra em código.
+- **O cenário `preco` usa falas fixas e um prato sem compra**, para o caso de referência sair da planilha real.
+
+Pendências:
+
+- O checklist de conversa real e o roteiro `preco` com o modelo real. Sem eles não se sabe se o agente pergunta o rendimento antes de dar número, se mostra a conta sem refazê-la e se grava o preço que ela disse.
+- O checklist e o roteiro da F5 continuam pendentes; os dois rodam com a mesma chave.
+- O CMV de um prato depende da ordem em que os pratos entraram no cardápio: quem entrou antes usa o estoque mais barato. Tirar um prato do meio muda o custo dos seguintes. O aviso a ela é da F7.
+- `consultar_estado` cresce a cada fatia e é chamado em toda conversa. O custo em tokens não foi medido depois do campo `precos`.
+- O resumo final do cardápio com CMV, preço e lucro por prato (CA-23) é da F7; `consultar_estado.precos` já traz os dados.

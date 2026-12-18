@@ -7,7 +7,7 @@ license: MIT
 metadata:
   hermes:
     tags: [cardapio, compras, orcamento, estoque]
-    related_skills: [levantar-restricoes, conferir-despensa]
+    related_skills: [levantar-restricoes, conferir-despensa, calcular-preco]
 ---
 
 # Fechar os ingredientes de um prato
@@ -58,7 +58,7 @@ Leva um prato da lista de compras liberada até o cardápio: confere com a Dona 
 - Não divida embalagem: a compra é de embalagens inteiras, e a sobra volta ao estoque.
 - Não recomende compra que passa do saldo, nem dê um jeito ("compra só metade"). Diga em quanto passa e deixe ela decidir o que mudar.
 - Não inclua prato no cardápio sem ela pedir. A decisão é dela.
-- Não fale de preço de venda nem de custo por porção: essa etapa vem depois.
+- Não fale de preço de venda nem de custo por porção nesta etapa: isso é da skill `calcular-preco`, depois que o prato entrar no cardápio.
 
 ## Verificação
 

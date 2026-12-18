@@ -65,12 +65,12 @@ O risco concreto é ela gastar o orçamento em ingredientes de um prato que depo
 
 **2.4 CMV e preço**
 - **CA-15** O cálculo só acontece para pratos aceitos (gostou + utensílios + habilidades + ingredientes garantidos).
-- **CA-16** `CMV = Σ (quantidade usada × custo unitário)`, incluindo os ingredientes comprados como complemento. É apresentado por porção, com o rendimento da receita explícito.
+- **CA-16** `CMV = Σ (quantidade usada × custo unitário)`, incluindo os ingredientes comprados como complemento. É apresentado por porção, com o rendimento da receita explícito. Quando um ingrediente vem de mais de uma origem, cada parte entra pelo custo da sua: primeiro o estoque da planilha, depois a sobra da compra de um prato anterior, por fim a compra deste prato (preço confirmado ÷ tamanho da embalagem).
 - **CA-16b (volume)** O agente planeja um lote por prato, igual ao rendimento da receita da fonte (ex.: 6 porções). Estoque e orçamento são consumidos por esse lote, e `CMV por porção = custo do lote ÷ rendimento`. O rendimento é confirmado com ela.
 - **CA-16c (medidas caseiras)** Medidas que a planilha não tem (xícara, colher, dente de alho, fio de óleo) são convertidas para a unidade base por uma tabela de conversão fixa no repositório, usada pela tool. "A gosto" vira uma quantidade padrão pequena definida na mesma tabela. Toda conversão aparece na conta como aproximação. Medida sem entrada na tabela não é chutada: o agente pergunta a quantidade a ela.
 - **CA-16d (perdas)** O CMV usa a quantidade bruta que a receita pede, sem fator de correção nem margem de desperdício. O agente avisa, uma vez, que perdas no preparo existem e não estão na conta.
-- **CA-17** O agente informa o preço mínimo `P ≥ CMV / 0,90` e o lucro `0,90·P − CMV`.
-- **CA-18** O agente propõe 2 a 3 cenários de preço com margens diferentes e, para cada um, mostra: preço, quanto a plataforma fica, quanto ela recebe e o lucro. Margem é sobre o preço de venda (`lucro ÷ P`), logo `P = CMV ÷ (0,90 − margem)`. Referência: CMV R$ 9,00 e margem de 30% → P = R$ 15,00, lucro R$ 4,50. A definição é dita a ela em palavras simples ("de cada R$ 10 que o cliente paga, R$ 3 ficam com a senhora").
+- **CA-17** O agente informa o preço mínimo `P ≥ CMV / 0,90` e o lucro `0,90·P − CMV`. O preço é um valor em centavos inteiros e sobe para o centavo seguinte. A parte da plataforma é 10% do preço, arredondada ao centavo; ela recebe o resto, e o lucro é o que ela recebe menos o CMV. Assim as partes mostradas sempre somam o preço, e o lucro pode diferir de `0,90·P − CMV` em até meio centavo.
+- **CA-18** O agente propõe 2 a 3 cenários de preço com margens diferentes e, para cada um, mostra: preço, quanto a plataforma fica, quanto ela recebe e o lucro. Margem é sobre o preço de venda (`lucro ÷ P`), logo `P = CMV ÷ (0,90 − margem)`, arredondado para cima ao centavo. Referência: CMV R$ 9,00 e margem de 30% → P = R$ 15,00, lucro R$ 4,50. A definição é dita a ela em palavras simples ("de cada R$ 10 que o cliente paga, R$ 3 ficam com a senhora").
 - **CA-19** A conta é mostrada passo a passo (ingrediente a ingrediente) e pode ser refeita à mão a partir do que está na tela.
 - **CA-19b (quem faz a conta)** Todo número de custo, saldo e preço vem de uma tool em Python. O modelo só chama a tool e explica o resultado em linguagem simples: não soma, não multiplica, não arredonda e não "corrige" o valor devolvido. Um número que aparece na resposta e não saiu de uma tool é defeito.
 - **CA-20** Os números são exatos: todo valor monetário é reproduzível ao centavo a partir da planilha. Caso de referência: CMV R$ 9,00 → preço mínimo R$ 10,00; a R$ 15,00 ela recebe R$ 13,50 e lucra R$ 4,50.
@@ -91,7 +91,7 @@ O risco concreto é ela gastar o orçamento em ingredientes de um prato que depo
 
 - **RNF-00 Trava garantida por construção.** A trava do CA-09 fica no código da tool, que lê o estado. Instrução no prompt é reforço, não a garantia. Há teste automatizado pedindo a lista de compras com estado incompleto e com requisito impeditivo: nos dois casos a tool recusa.
 - **RNF-01 Contas em código determinístico.** As contas são tools em Python, expostas ao Hermes, cobrindo: leitura e validação da planilha, normalização de unidades, custo unitário, comparação receita × estoque, lista de compras e saldo do orçamento, CMV por porção, preço mínimo e cenários de preço. São funções puras: a mesma entrada produz sempre a mesma saída, sem chamada a modelo dentro delas.
-- **RNF-01b Dinheiro em decimal.** Valores monetários usam aritmética decimal, não ponto flutuante, com regra de arredondamento única e documentada (centavos, aplicada só no valor final exibido). O `79.90000000000001` da planilha tem de virar R$ 79,90.
+- **RNF-01b Dinheiro em decimal.** Valores monetários usam aritmética decimal, não ponto flutuante, com regra de arredondamento única e documentada (centavos, aplicada só no valor final exibido). O `79.90000000000001` da planilha tem de virar R$ 79,90. Exceções, as duas por serem valores que alguém cobra, não só exibe: o preço de venda calculado sobe para o centavo seguinte, e a parte da plataforma é arredondada ao centavo (CA-17). Quando parcelas arredondadas não somam o total exibido, a tool devolve uma nota dizendo que a diferença é arredondamento.
 - **RNF-01c Tools que explicam.** Cada tool devolve, além do resultado, as parcelas que o compõem (ingrediente, quantidade, custo unitário, subtotal), para o modelo explicar a conta sem recalcular nada.
 - **RNF-01d Entrada validada.** As tools validam o que recebem (quantidade negativa, unidade desconhecida, ingrediente inexistente, margem ≥ 90%) e falham com mensagem clara que o modelo consegue repassar a ela.
 - **RNF-02 Linguagem.** Português do Brasil, tom acolhedor, sem jargão. Termos como CMV e margem são explicados na primeira vez que aparecem. Uma pergunta por vez, ou poucas agrupadas por assunto.
@@ -140,6 +140,10 @@ O risco concreto é ela gastar o orçamento em ingredientes de um prato que depo
 | 10 | Retomada entre sessões | Retoma de onde parou; zerar só a pedido | CA-23c |
 | 11 | Avaliação da conversa | Roteiros com Dona Maria simulada | RNF-09b |
 | 12 | "Tudo respondido" para liberar compras | Todos os requisitos daquele prato, não um inventário completo da cozinha | CA-09 |
+| 13 | Custo de ingrediente com mais de uma origem (2026-12-18) | Por origem, o estoque primeiro; cada origem é uma parcela | CA-16 |
+| 14 | Onde o CMV arredonda (2026-12-18) | Só na exibição; nota quando as parcelas exibidas não somam o total | RNF-01b |
+| 15 | Arredondamento do preço de venda (2026-12-18) | Sempre para cima, no mínimo e nos cenários | CA-17, CA-18 |
+| 16 | Parte da plataforma e o que ela recebe (2026-12-18) | Taxa arredondada ao centavo; ela recebe o resto | CA-17 |
 
 **Em aberto**
 
