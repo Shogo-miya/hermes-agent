@@ -217,6 +217,7 @@ def test_servidor_expoe_exatamente_as_tools_previstas(tmp_path):
     assert set(nomes) == {
         "consultar_estado", "ler_despensa", "informar_embalagem", "corrigir_item_da_despensa", "registrar_cozinha",
         "registrar_candidatas", "avaliar_candidata",
+        "registrar_requisitos", "confirmar_requisitos", "descartar_prato", "montar_lista_de_compras",
     }
 
 

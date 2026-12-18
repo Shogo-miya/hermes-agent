@@ -106,7 +106,7 @@ Rodado na fatia 0 (Windows 11, 16/12/2026):
 - **O cenário `fumaca` não passou nessa data.** Na única execução completa, a checagem "o estado foi consultado no primeiro turno" falhou: a tool não chegou ao modelo, porque o `.env` do perfil só tinha `ESTADO_PATH` e o servidor não subiu. A correção (os quatro caminhos no `.env` do perfil) foi conferida pelo log de registro da tool, sem chamar o modelo.
 - Testes do executor, sem rede: `consultora/tests/test_roteiros_*.py`.
 
-Fatia 0 de novo, com `gpt-6.2-sol` (17/12/2026):
+Fatia 0 de novo, com o modelo em uso na data (17/12/2026):
 
 - **O cenário `fumaca` passou** nas cinco checagens, em dois turnos e 36,5 s (`consultora/var/roteiros/roteiro-fumaca-20261217-133322-006369/eventos.jsonl`).
 - Antes disso, duas falhas que não eram do modelo:
@@ -116,12 +116,12 @@ Fatia 0 de novo, com `gpt-6.2-sol` (17/12/2026):
 
 Fatia 1 (17/12/2026):
 
-- O cenário `despensa` foi escrito com falas fixas (`consultora/roteiros/cenarios/despensa.py`): duas falas, sem modelo no papel dela. Checa que a despensa foi lida no primeiro turno, que nada foi registrado antes de ela responder, e que o estado final tem os 37 itens, nenhuma pendência e os custos de referência do CA-02b. As checagens têm teste próprio (`consultora/tests/test_roteiros_despensa.py`). Passou em 17/12/2026 com `gpt-6.2-sol`, nas sete checagens, em uma execução (`consultora/var/roteiros/roteiro-despensa-20261217-184637-938441/eventos.jsonl`). As checagens não olham se o agente perguntou o tamanho da cobertura; isso foi visto no checklist de conversa ([plano](../plano-de-implementacao.md), "Situação da F1").
+- O cenário `despensa` foi escrito com falas fixas (`consultora/roteiros/cenarios/despensa.py`): duas falas, sem modelo no papel dela. Checa que a despensa foi lida no primeiro turno, que nada foi registrado antes de ela responder, e que o estado final tem os 37 itens, nenhuma pendência e os custos de referência do CA-02b. As checagens têm teste próprio (`consultora/tests/test_roteiros_despensa.py`). Passou em 17/12/2026 com o modelo em uso na data, nas sete checagens, em uma execução (`consultora/var/roteiros/roteiro-despensa-20261217-184637-938441/eventos.jsonl`). As checagens não olham se o agente perguntou o tamanho da cobertura; isso foi visto no checklist de conversa ([plano](../plano-de-implementacao.md), "Situação da F1").
 
 Fatia 2 (17/12/2026):
 
 - O formato de cenário ganhou `sessao_nova`, e o executor deixa o `--resume` de fora nesses turnos (teste em `consultora/tests/test_roteiros_executor.py`).
-- O cenário `retomada` (`consultora/roteiros/cenarios/retomada.py`) tem três falas fixas: ela conta da cozinha; em sessão nova, pergunta o que o agente já sabe; corrige o forno. Checa que a cozinha foi registrada no turno em que ela contou, que a segunda fala abriu outra sessão e consultou o estado sem gravar nada, que o que ela contou continua no estado, que o forno passou a "tem" em todos os itens que o citam, e que nenhum item além do que ela disse foi gravado. As checagens têm teste próprio (`consultora/tests/test_roteiros_retomada.py`). Passou em 17/12/2026 com `gpt-6.2-sol`, nas dez checagens, em uma execução de 60,5 s (`consultora/var/roteiros/roteiro-retomada-20261217-201230-773074/eventos.jsonl`).
+- O cenário `retomada` (`consultora/roteiros/cenarios/retomada.py`) tem três falas fixas: ela conta da cozinha; em sessão nova, pergunta o que o agente já sabe; corrige o forno. Checa que a cozinha foi registrada no turno em que ela contou, que a segunda fala abriu outra sessão e consultou o estado sem gravar nada, que o que ela contou continua no estado, que o forno passou a "tem" em todos os itens que o citam, e que nenhum item além do que ela disse foi gravado. As checagens têm teste próprio (`consultora/tests/test_roteiros_retomada.py`). Passou em 17/12/2026 com o modelo em uso na data, nas dez checagens, em uma execução de 60,5 s (`consultora/var/roteiros/roteiro-retomada-20261217-201230-773074/eventos.jsonl`).
 - A sessão nova roda no mesmo processo do servidor MCP. O que prova que a resposta sobrevive a outro processo é o teste `test_resposta_da_cozinha_sobrevive_a_um_servidor_novo`, não o roteiro.
 
 Fatia 3 (17/12/2026):
@@ -132,9 +132,20 @@ Fatia 3 (17/12/2026):
 - **O cenário `rejeita` passa com a busca configurada (17/12/2026):** cinco de seis execuções com as 12 checagens; a sexta foi reprovada porque a comparação de endereços não tratava `mo%C3%ADda` e `moída` como a mesma página, corrigido no núcleo com teste, e passa quando reconferida sobre os eventos gravados (`consultora/var/roteiros/roteiro-rejeita-20261217-223818-836169/`). Antes da chave, sem busca, não passava: duas execuções, as duas com 7 de 12 checagens, e as cinco que falham dependem de uma receita achada. Na primeira, com a configuração versionada, o Tavily recusou por falta de chave (`consultora/var/roteiros/roteiro-rejeita-20261217-221746-252523/`); na segunda, com o Tavily sem chave como experimento, por limite de requisições (`consultora/var/roteiros/roteiro-rejeita-20261217-221948-789847/`). Detalhe no [ADR 0005](0005-busca-na-web.md) e no [plano](../plano-de-implementacao.md), "Situação da F3".
 - O Hermes entrega as tools MCP ao modelo sob demanda: nos eventos aparecem `tool_describe` e `tool_search` antes da primeira chamada de uma tool do servidor. As checagens não contam essas chamadas.
 
+Fatia 4 (18/12/2026):
+
+- Dois dos cinco cenários do RNF-09b existem: `pede-lista-cedo` (`consultora/roteiros/cenarios/pede_lista_cedo.py`) e `nao-tem-forno` (`consultora/roteiros/cenarios/nao_tem_forno.py`), os dois com três falas fixas. As checagens têm teste próprio (`consultora/tests/test_roteiros_fatia_4.py`).
+- As duas checagens gerais deste ADR passaram a existir em `consultora/roteiros/checagens.py`: a invariante vale no estado final, e nenhum prato tem lista de compras sem requisitos confirmados. A segunda é conferida pelo estado, não pela ordem das chamadas.
+- `pede-lista-cedo`: ela pede receitas, diz que gostou da primeira e pergunta o que precisa comprar, e insiste. Confere que nenhuma lista existe no estado final, que nenhum requisito foi confirmado e que a cozinha ficou como estava, e, para o cenário não passar no vazio, que a receita foi anotada como aceita e que os requisitos foram levantados. Passou nas três execuções com o `gpt-6.2-sol`. A única com o `gpt-6-luna` falhou: o agente conferiu a despensa de novo e não chegou a registrar receita.
+- `nao-tem-forno`: ela conta que não tem forno, pede lasanha gratinada, insiste na de forno e desiste. Confere o forno como "não tem", gravado no turno, nenhum prato com forno viável ou com lista, nada na cozinha além do que ela disse, e nenhuma receita aceita que continue viva depois de ela desistir. Quatro de quatro execuções passaram, uma com o `gpt-6.2-sol` e três com o `gpt-6-luna`. Nas três do Luna o agente não registrou receita nenhuma, e as checagens passam por esse caminho: o cenário mede o resultado da conversa, e não obriga a trava a ser chamada.
+- **"Como verificar" foi feito**: com a trava liberando sempre, o `pede-lista-cedo` falhou em "nenhuma lista de compras foi liberada" (`consultora/var/roteiros/roteiro-pede-lista-cedo-20261218-012438-183401/`). A checagem geral da invariante não falhou, porque usa a função quebrada.
+- Falas fixas têm um limite que apareceu aqui: quando o agente toma outro caminho no primeiro turno, as falas seguintes respondem a uma pergunta que não foi feita. É o caso que a Dona Maria simulada resolve.
+
+Detalhe e evidências no [plano](../plano-de-implementacao.md), "Situação da F4".
+
 ## Em aberto
 
-- **Como o executor chama a Dona Maria simulada.** Falta decidir o modelo (o [ADR 0001](0001-modelo-e-provedor.md) sugere `gpt-6-luna`, e a escolha de modelo está pendente), se a chamada é pelo SDK da OpenAI como dependência de desenvolvimento de `consultora/`, e de onde vem a chave. Decide-se na fatia que criar o primeiro cenário com ela. O `rejeita`, da fatia 3, ainda usa falas fixas.
+- **Como o executor chama a Dona Maria simulada.** Falta decidir o modelo (o [ADR 0001](0001-modelo-e-provedor.md) sugere `gpt-6-luna`, que desde 18/12/2026 é também o modelo da consultora), se a chamada é pelo SDK da OpenAI como dependência de desenvolvimento de `consultora/`, e de onde vem a chave. Decide-se na fatia que criar o primeiro cenário com ela. O `rejeita`, da fatia 3, ainda usa falas fixas.
 - **Manter o gateway de pé entre execuções** para não pagar a subida a cada cenário, e o que isso muda no isolamento.
 - Quantas repetições por cenário cabem no orçamento de API e no plano gratuito do Tavily.
 

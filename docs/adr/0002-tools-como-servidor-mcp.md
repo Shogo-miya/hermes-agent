@@ -41,7 +41,7 @@ mcp_servers:
 5. **Nomes.** Para o modelo, cada tool se chama `mcp__cardapio__<tool>`, com dois sublinhados. O toolset atende por `cardapio` e por `mcp-cardapio`; a configuração e os ADRs usam `cardapio`.
 6. **SDK.** `mcp==2.3.0`, a mesma versão que o Hermes fixa. Nela a classe do servidor é `MCPServer` (`mcp.server.mcpserver`).
 
-As tools cobrem os grupos do RNF-01: ler e validar a planilha; consultar e gravar o estado da cozinha; registrar requisitos de um prato; comparar receita com estoque; montar a lista de compras, com a trava; calcular CMV; calcular preço mínimo e cenários; resumir o cardápio. Nomes e assinaturas são definidos na fatia que cria cada tool e anotados no [plano de implementação](../plano-de-implementacao.md). Hoje existem cinco: `consultar_estado`, `ler_despensa`, `informar_embalagem`, `corrigir_item_da_despensa` e `registrar_cozinha` (fatia 2).
+As tools cobrem os grupos do RNF-01: ler e validar a planilha; consultar e gravar o estado da cozinha; registrar requisitos de um prato; comparar receita com estoque; montar a lista de compras, com a trava; calcular CMV; calcular preço mínimo e cenários; resumir o cardápio. Nomes e assinaturas são definidos na fatia que cria cada tool e anotados no [plano de implementação](../plano-de-implementacao.md). Hoje existem onze: as cinco das fatias 0 a 2, `registrar_candidatas` e `avaliar_candidata` (fatia 3), e `registrar_requisitos`, `confirmar_requisitos`, `descartar_prato` e `montar_lista_de_compras` (fatia 4). As quatro da fatia 4 são registradas por `consultora/cardapio/tools_de_pratos.py`, para o arquivo do servidor não crescer sem limite; a regra de camada fina é a mesma.
 
 ## Alternativas consideradas
 
@@ -95,6 +95,12 @@ Rodado na fatia 1 (Windows 11, 17/12/2026):
 - Uma exceção levantada dentro de uma tool chega ao cliente como `Error executing tool <nome>`, sem a mensagem original (`mcp==2.3.0`, conferido com um servidor de teste em memória). Por isso entrada inválida é devolvida no campo `erro` da resposta, com `is_error` falso, e não como exceção.
 - A resposta de `ler_despensa` para a planilha real tem cerca de 13.500 caracteres. Entra na conta de custo do [ADR 0001](0001-modelo-e-provedor.md).
 
+Rodado na fatia 4 (Windows 11, 18/12/2026):
+
+- `python consultora/hermes_local.py mcp test cardapio`: `✓ Connected (4318ms)`, `✓ Tools discovered: 11`.
+- 475 testes passando em `consultora/`, sem rede e sem modelo.
+- O teste nomeado deste ADR existe: `test_pedir_a_lista_com_estado_incompleto_devolve_recusa_com_o_que_falta_perguntar` (`consultora/tests/test_servidor_pratos.py`). A recusa da trava não vai no campo `erro`: a resposta traz `liberada` falso, `recusa` com o motivo, `falta_perguntar` e `impeditivos`. `erro` continua reservado à entrada inválida.
+
 ## Em aberto
 
 - ~~**Checar o servidor antes de abrir a conversa.**~~ Decidido pelo dono e implementado em 17/12/2026. O lançador `consultora/hermes_local.py` roda `hermes mcp test cardapio` antes de abrir a conversa e, se o comando sair com código diferente de zero ou não terminar em 60 s, não abre: imprime o motivo que o Hermes deu e sai com código 1 (RNF-08). Vale quando o lançador é chamado sem subcomando ou com `chat`; os outros comandos (`tools`, `skills`, `mcp`, `gateway`) passam direto. Os roteiros não passam pela checagem, porque o executor chama o Hermes sem o `main` do lançador. Evidência (Windows 11): `consultora/tests/test_hermes_local.py`, escrito antes do código; contra o Hermes real, a checagem levou 12,1 s na primeira chamada e 5,5 s na segunda, e com `CONSULTORA_PYTHON` apontando para um arquivo que não existe, em um perfil descartável, recusou em 4,9 s com `✗ Connection failed (1.8s): [WinError 2] O sistema não pode encontrar o arquivo especificado`. O preço é esse tempo a mais em toda abertura de conversa. A checagem só vê o servidor no início: um servidor que cai no meio da conversa continua no caso do item "Servidor que não sobe não derruba a conversa".
@@ -105,4 +111,4 @@ Rodado na fatia 1 (Windows 11, 17/12/2026):
 - `uv run --project . pytest`, a partir de `consultora/`, passa sem rede, sem chave de API e sem Hermes.
 - `.\consultora.ps1 mcp test cardapio` conecta e lista as tools.
 - Com o servidor impedido de subir (por exemplo, `CONSULTORA_PYTHON` errado no `.env`), `.\consultora.ps1` não abre a conversa e mostra o motivo.
-- Teste nomeado: pedir a lista de compras com estado incompleto devolve recusa com a lista do que falta perguntar (CA-09b). Entra na fatia 4.
+- Teste nomeado: pedir a lista de compras com estado incompleto devolve recusa com a lista do que falta perguntar (CA-09b). Existe desde a fatia 4.

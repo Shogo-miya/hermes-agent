@@ -173,7 +173,8 @@ def registrar_candidatas(
     return candidatas, registradas
 
 
-def _achar(candidatas: tuple[Candidata, ...], receita: object) -> Candidata:
+def achar_candidata(candidatas: tuple[Candidata, ...], receita: object) -> Candidata:
+    """A candidata de que ela está falando, pelo endereço da página ou pelo nome."""
     procurada = _texto(receita)
     if not procurada:
         raise EntradaInvalida("Diga de qual receita ela está falando: o nome ou o endereço da página.")
@@ -212,7 +213,7 @@ def avaliar_candidata(
     candidatas: tuple[Candidata, ...], receita: object, decisao: object, motivo: object = None,
 ) -> tuple[tuple[Candidata, ...], Avaliacao]:
     """Grava o que ela achou de uma candidata, ou a mudança de ideia dela (CA-06)."""
-    alvo = _achar(candidatas, receita)
+    alvo = achar_candidata(candidatas, receita)
     situacao = _decisao(decisao)
     avaliada = alvo.model_copy(update={"situacao": situacao, "motivo_da_rejeicao": _motivo(situacao, motivo, alvo.nome)})
     return tuple(avaliada if c is alvo else c for c in candidatas), Avaliacao(avaliada, alvo.situacao)

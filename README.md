@@ -72,7 +72,7 @@ O custo dessa escolha: a retomada depende de o modelo cumprir a regra do `.herme
 
 JSON em vez de SQLite porque o estado inteiro cabe em uma tela, a invariante é sobre o conjunto e não sobre uma linha, e o avaliador abre o arquivo direto.
 
-*Hoje:* leitura segura e gravação atômica do estado estão prontas e testadas. A despensa conferida e as respostas sobre a cozinha já são gravadas e corrigidas por tool (fatias 1 e 2), e a retomada em sessão nova passou no roteiro `retomada` (17/12/2026). As receitas candidatas, com a URL da fonte, o aceite e a rejeição com motivo, são gravadas por tool desde a fatia 3, e a conversa com busca real passou no roteiro `rejeita` (17/12/2026). Requisitos, compras e preços entram nas fatias 4 a 6; a reavaliação dos pratos depois de uma correção, na fatia 7.
+*Hoje:* leitura segura e gravação atômica do estado estão prontas e testadas. A despensa conferida e as respostas sobre a cozinha já são gravadas e corrigidas por tool (fatias 1 e 2), e a retomada em sessão nova passou no roteiro `retomada` (17/12/2026). As receitas candidatas, com a URL da fonte, o aceite e a rejeição com motivo, são gravadas por tool desde a fatia 3, e a conversa com busca real passou no roteiro `rejeita` (17/12/2026). Desde a fatia 4 (18/12/2026) o estado guarda os requisitos de cada prato, se ela os confirmou e a lista de compras, e uma resposta corrigida retira a lista dos pratos afetados na mesma gravação. Preço das compras, saldo e preço de venda entram nas fatias 5 e 6; a reavaliação completa dos pratos depois de uma correção, na fatia 7.
 
 ### Como o agente foi avaliado?
 
@@ -83,7 +83,7 @@ Em quatro níveis, porque cada um prova uma coisa diferente. [ADR 0012](docs/adr
 3. **Quebrar a trava de propósito** e conferir que os roteiros falham, para saber que as checagens medem alguma coisa.
 4. **Conversa interativa e demo**, para o que só aparece com uma pessoa: linguagem e clareza da conta.
 
-*Hoje:* 356 testes passando. O executor de roteiros roda e os cenários `fumaca`, `despensa` e `retomada` passaram com o modelo configurado (17/12/2026; `fumaca` e `despensa` em uma execução cada, `retomada` em seis de seis). O cenário `rejeita`, da pesquisa de receitas, passou em cinco de seis execuções com a busca na web configurada; a sexta foi reprovada por um defeito na comparação de endereços, já corrigido. Sem a chave da busca, o agente avisa que a pesquisa não funcionou e não sugere receita de memória. Os cinco cenários que a spec pede entram nas fatias 4, 5 e 7. Tom e didática não têm avaliação automática.
+*Hoje:* 475 testes passando. O executor de roteiros roda e os cenários `fumaca`, `despensa` e `retomada` passaram com o modelo configurado (17/12/2026; `fumaca` e `despensa` em uma execução cada, `retomada` em seis de seis). O cenário `rejeita`, da pesquisa de receitas, passou em cinco de seis execuções com a busca na web configurada; a sexta foi reprovada por um defeito na comparação de endereços, já corrigido. Sem a chave da busca, o agente avisa que a pesquisa não funcionou e não sugere receita de memória. Dos cinco cenários que a spec pede, dois existem desde a fatia 4 (18/12/2026): com o modelo anterior (`gpt-6.2-sol`), `pede-lista-cedo` passou em três de três execuções e `nao-tem-forno` em uma de uma; com o atual (`gpt-6-luna`), `pede-lista-cedo` falhou na única execução (o agente não chegou a mostrar receita, e nenhuma lista saiu) e `nao-tem-forno` passou em três de três. Com a trava quebrada de propósito, 36 testes e o `pede-lista-cedo` falham. Os outros três cenários entram nas fatias 5 e 7. Tom e didática não têm avaliação automática.
 
 ### Como o agente é impedido de executar uma ação indevida?
 
@@ -95,12 +95,12 @@ Com barreiras em camadas, em que a garantia fica no código e o prompt é só re
 4. **Dado vindo da web só entra em conta depois que ela confirma.**
 5. **O agente não se reescreve:** memória, criação automática de skills e curador desligados.
 
-*Hoje:* a camada 1 está rodando e conferida. As camadas 2 a 4 entram nas fatias 4 a 6. Risco que nenhuma camada elimina: uma página de receita maliciosa pode induzir o modelo a gravar uma resposta que ela não deu; a confirmação dos requisitos reduz, não impede.
+*Hoje:* a camada 1 está rodando e conferida. As camadas 2 e 3 existem desde a fatia 4: a tool de compras recusa com resposta faltando, com requisito que ela não tem e sem a confirmação dela, e um estado que viola a regra não é gravado. A lista ainda não tem preço; a camada 4 entra nas fatias 5 e 6. A trava depende de os requisitos estarem completos: um requisito que o modelo esquecer não é barrado por código. Risco que nenhuma camada elimina: uma página de receita maliciosa pode induzir o modelo a gravar uma resposta que ela não deu; a confirmação dos requisitos reduz, não impede.
 
 ### E o custo e a latência?
 
-O custo é contido por cache de prompt, poucas tools no prompt, skills carregadas sob demanda e um modelo intermediário. [ADR 0001](docs/adr/0001-modelo-e-provedor.md).
+O custo é contido por cache de prompt, poucas tools no prompt, skills carregadas sob demanda e um modelo pequeno, o GPT-6 Luna. [ADR 0001](docs/adr/0001-modelo-e-provedor.md).
 
-*Medido até aqui*, com o GPT-6.2 Sol, em dois turnos com chamada de tool: prompt de 4,6 mil tokens; nove chamadas ao modelo somando 92,7 mil tokens de entrada, 78% vindos do cache; custo estimado de US$ 0,06; 3,4 s no segundo turno e 33 s no primeiro, que sobe o Hermes e lê a despensa em sete chamadas.
+*Medido até aqui*, com o GPT-6.2 Sol, que foi o modelo até 18/12/2026, em dois turnos com chamada de tool: prompt de 4,6 mil tokens; nove chamadas ao modelo somando 92,7 mil tokens de entrada, 78% vindos do cache; custo estimado de US$ 0,06; 3,4 s no segundo turno e 33 s no primeiro, que sobe o Hermes e lê a despensa em sete chamadas.
 
-*Ainda não medido:* uma sessão completa, um turno com busca na web e o custo cobrado de fato. As metas (até US$ 1,00 por sessão, até 10 s por turno sem busca) são propostas, não resultados. O provedor é a OpenAI; o modelo dentro dele ainda está em aberto.
+*Ainda não medido:* uma sessão completa, um turno com busca na web e o custo cobrado de fato. As metas (até US$ 1,00 por sessão, até 10 s por turno sem busca) são propostas, não resultados. O provedor é a OpenAI e o modelo é o GPT-6 Luna, vinte vezes mais barato que o Sol; nenhuma medição nem roteiro rodou com ele ainda.

@@ -16,11 +16,13 @@ from cardapio.cozinha import descrever_cozinha, descrever_registro, registrar_re
 from cardapio.despensa import Despensa, corrigir_item, descrever_item, descrever_pendencias, montar_despensa
 from cardapio.despensa import informar_embalagem as nucleo_informar_embalagem
 from cardapio.erros import EntradaInvalida, ErroDeDominio, PlanilhaInvalida
-from cardapio.estado import Estado, carregar, gravar
+from cardapio.estado import Estado, carregar, gravar, reavaliar
 from cardapio.planilha import ler_planilha
+from cardapio.pratos import descrever_pratos
 from cardapio.receitas import avaliar_candidata as nucleo_avaliar_candidata
 from cardapio.receitas import descrever_candidata, o_que_evitar
 from cardapio.receitas import registrar_candidatas as nucleo_registrar_candidatas
+from cardapio.tools_de_pratos import registrar_tools_de_pratos
 
 NOME_SERVIDOR = "cardapio"
 VAR_ESTADO = "ESTADO_PATH"
@@ -119,7 +121,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
 
     @servidor.tool()
     def consultar_estado() -> dict[str, Any]:
-        """Devolve tudo o que já está registrado: cozinha, despensa, receitas e orçamento.
+        """Devolve tudo o que já está registrado: cozinha, despensa, receitas, pratos e orçamento.
 
         Use no começo de cada conversa, para retomar de onde parou, e sempre que
         ela perguntar o que você já sabe. Item da cozinha que não aparece em
@@ -132,10 +134,18 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         fonte e a `situacao`: `apresentada` (ela ainda não respondeu), `aceita` (ela
         gostou e quer seguir; ainda falta conferir a cozinha e os ingredientes) ou
         `rejeitada`, com o `motivo_da_rejeicao`. Receita rejeitada não é oferecida de novo.
+        `situacao_dos_pratos` traz, para cada receita que já teve os requisitos levantados, onde
+        ela parou: `em_avaliacao` (com `falta_perguntar`, `impeditivos` e se ela já confirmou os
+        requisitos), `viavel` (a cozinha dela dá conta) ou `descartado`, e o `proximo_passo`.
         Se `aviso` vier preenchido, conte a ela o que aconteceu.
         """
         carga = carregar(caminho_estado)
-        return {"estado": carga.estado.model_dump(mode="json"), "aviso": carga.aviso}
+        estado = carga.estado
+        return {
+            "estado": estado.model_dump(mode="json"),
+            "situacao_dos_pratos": descrever_pratos(estado.pratos, estado.candidatas, estado.cozinha),
+            "aviso": carga.aviso,
+        }
 
     @servidor.tool()
     def ler_despensa(caminho: str | None = None, substituir: bool = False) -> dict[str, Any]:
@@ -208,20 +218,30 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
           `nao_respondido` (ela voltou atrás ou não sabe dizer; apaga a resposta).
         Registre só o que ela disse. Não deduza um item de outro: ter fogão não diz nada do forno.
         Devolve `registradas`, com a `resposta_anterior` de cada item (diferente de
-        `nao_respondido` quando foi uma correção), e a `cozinha` inteira como ficou.
-        Com `erro`, nada foi gravado.
+        `nao_respondido` quando foi uma correção), a `cozinha` inteira como ficou e `pratos`:
+        para cada prato em avaliação, o que ainda falta perguntar (`falta_perguntar`) e o que
+        ela não tem (`impeditivos`). `listas_retiradas` traz os pratos que perderam a lista de
+        compras por causa desta resposta: avise a ela. Com `erro`, nada foi gravado.
         """
         carga = carregar(caminho_estado)
+        anterior = carga.estado
         try:
-            cozinha, registros = registrar_respostas(carga.estado.cozinha, respostas)
+            cozinha, registros = registrar_respostas(anterior.cozinha, respostas)
+            estado, retiradas = reavaliar(anterior.com_cozinha(cozinha))
+            gravar(caminho_estado, estado)
         except ErroDeDominio as erro:
-            return {"erro": str(erro), "aviso": carga.aviso, "registradas": [], "cozinha": descrever_cozinha(carga.estado.cozinha)}
-        gravar(caminho_estado, carga.estado.com_cozinha(cozinha))
+            return {
+                "erro": str(erro), "aviso": carga.aviso, "registradas": [], "listas_retiradas": [],
+                "cozinha": descrever_cozinha(anterior.cozinha),
+                "pratos": descrever_pratos(anterior.pratos, anterior.candidatas, anterior.cozinha),
+            }
         return {
             "erro": None,
             "aviso": carga.aviso,
             "registradas": [descrever_registro(r) for r in registros],
+            "listas_retiradas": list(retiradas),
             "cozinha": descrever_cozinha(cozinha),
+            "pratos": descrever_pratos(estado.pratos, estado.candidatas, estado.cozinha),
         }
 
     @servidor.tool()
@@ -264,20 +284,25 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
           ("dá trabalho demais", "não gosta de peixe"). Se ela não disse, pergunte antes.
         A decisão é dela: não aceite nem rejeite por conta própria.
         Devolve a `candidata` como ficou, a `situacao_anterior` e `para_as_proximas_buscas`,
-        com os motivos das rejeições e o que a cozinha não tem. Com `erro`, nada foi gravado.
+        com os motivos das rejeições e o que a cozinha não tem. `listas_retiradas` traz o prato
+        que perdeu a lista de compras por ela ter desistido dele: avise a ela.
+        Com `erro`, nada foi gravado.
         """
         carga = carregar(caminho_estado)
         try:
             novas, avaliacao = nucleo_avaliar_candidata(carga.estado.candidatas, receita, decisao, motivo)
+            estado, retiradas = reavaliar(carga.estado.com_candidatas(novas))
+            gravar(caminho_estado, estado)
         except ErroDeDominio as erro:
-            return _resposta_das_receitas(carga.estado, erro=str(erro), aviso=carga.aviso, candidata=None, situacao_anterior=None)
-        estado = carga.estado.com_candidatas(novas)
-        gravar(caminho_estado, estado)
+            return _resposta_das_receitas(
+                carga.estado, erro=str(erro), aviso=carga.aviso, candidata=None, situacao_anterior=None, listas_retiradas=[],
+            )
         return _resposta_das_receitas(
-            estado, aviso=carga.aviso,
+            estado, aviso=carga.aviso, listas_retiradas=list(retiradas),
             candidata=descrever_candidata(avaliacao.candidata), situacao_anterior=avaliacao.anterior.value,
         )
 
+    registrar_tools_de_pratos(servidor, caminho_estado)
     return servidor
 
 
