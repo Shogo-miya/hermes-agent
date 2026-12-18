@@ -19,7 +19,7 @@ As mesmas regras estão no [AGENTS.md](../../AGENTS.md) da raiz, que o agente de
 | [0002](0002-tools-como-servidor-mcp.md) | Contas e estado em um servidor MCP Python, projeto próprio em `consultora/` | Proposto | D (tools) |
 | [0003](0003-armazenamento-do-estado.md) | Estado em um arquivo JSON validado, com a invariante checada em toda gravação | Proposto | D (estado) |
 | [0004](0004-memoria-do-hermes.md) | O estado do domínio é a única memória: o que armazenar, quando recuperar, atualizar e esquecer. Memória nativa do Hermes desligada | Proposto | D (memória) |
-| [0005](0005-busca-na-web.md) | `web_search` e `web_extract` nativos, com backend fixado em Tavily e sem revezamento | Proposto | D (busca) |
+| [0005](0005-busca-na-web.md) | `web_search` e `web_extract` nativos, com backend fixado em Tavily e sem revezamento. Uso sem chave testado e descartado em 17/12/2026 | Proposto | D (busca) |
 | [0006](0006-context-files-e-skills.md) | `SOUL.md` para a persona, `.hermes.md` para as regras, uma skill por etapa; postura de código desligada | Proposto | D (context files, skills) |
 | [0007](0007-empacotamento-e-superficie-de-tools.md) | `HERMES_HOME` dentro do repositório com modelo de configuração, lançador próprio e só quatro toolsets ligados | Proposto | A, D |
 | [0008](0008-roteiros-de-conversa.md) | Roteiros de conversa pela CLI, um perfil do Hermes por execução, checados pelo estado e pelas chamadas de tool | Proposto | RNF-09b |

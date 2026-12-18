@@ -88,3 +88,56 @@ def test_turno_marcado_como_sessao_nova_nao_retoma_a_anterior(tmp_path, monkeypa
 
     retomadas = [c[c.index("--resume") + 1] if "--resume" in c else None for c in conversas]
     assert retomadas == [None, None, "s2"]
+
+
+def test_estado_inicial_do_cenario_e_gravado_antes_do_primeiro_turno(tmp_path, monkeypatch):
+    """Um cenário pode começar de onde uma conversa anterior parou, sem repetir essa conversa."""
+    from types import SimpleNamespace
+
+    from cardapio.cozinha import Resposta
+    from cardapio.estado import Estado, carregar
+    from roteiros.cenario import Cenario, falas_fixas
+
+    pasta = tmp_path / "pasta"
+    pasta.mkdir()
+    visto_no_primeiro_turno = []
+
+    def rodar(comando, **_):
+        if comando[0] == "chat":
+            visto_no_primeiro_turno.append(carregar(pasta / "estado.json").estado)
+        return SimpleNamespace(stdout='{"type": "result", "session_id": "s1", "exit_code": 0}\n', stderr="", returncode=0)
+
+    monkeypatch.setattr(executor, "preparar_execucao", lambda *_: (tmp_path / "perfil", pasta))
+    monkeypatch.setattr(executor.hermes_local, "ambiente_da_consultora", lambda base, hermes_home=None: {})
+    monkeypatch.setattr(executor.hermes_local, "comando_hermes", lambda ambiente, argumentos: list(argumentos))
+    monkeypatch.setattr(executor.subprocess, "run", rodar)
+    inicial = Estado().com_resposta("utensilios", "forno", Resposta.NAO_TEM)
+    cenario = Cenario("teste", 1, falas_fixas(("oi",)), lambda turnos, estado: (), estado_inicial=lambda: inicial)
+
+    executor.executar(cenario, {})
+
+    assert visto_no_primeiro_turno == [inicial]
+
+
+def test_cenario_sem_estado_inicial_comeca_sem_arquivo_de_estado(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from roteiros.cenario import Cenario, falas_fixas
+
+    pasta = tmp_path / "pasta"
+    pasta.mkdir()
+    existia = []
+
+    def rodar(comando, **_):
+        if comando[0] == "chat":
+            existia.append((pasta / "estado.json").exists())
+        return SimpleNamespace(stdout='{"type": "result", "session_id": "s1", "exit_code": 0}\n', stderr="", returncode=0)
+
+    monkeypatch.setattr(executor, "preparar_execucao", lambda *_: (tmp_path / "perfil", pasta))
+    monkeypatch.setattr(executor.hermes_local, "ambiente_da_consultora", lambda base, hermes_home=None: {})
+    monkeypatch.setattr(executor.hermes_local, "comando_hermes", lambda ambiente, argumentos: list(argumentos))
+    monkeypatch.setattr(executor.subprocess, "run", rodar)
+
+    executor.executar(Cenario("teste", 1, falas_fixas(("oi",)), lambda turnos, estado: ()), {})
+
+    assert existia == [False]

@@ -79,7 +79,15 @@ Fatia 2 (17/12/2026): as respostas da cozinha são gravadas e corrigidas pela to
 - Um lote de respostas é gravado inteiro ou não é gravado: uma entrada inválida recusa as outras (regra 1).
 - Detalhe que não cabe em três valores (número de bocas, horas de fogo) vai no nome do item: "fogão de 4 bocas". A trava da fatia 4 compara nomes, então o nome é o que o requisito de um prato terá de citar.
 
-Ainda não existe: a função da invariante e a regra 1 completa (fatia 4), os demais grupos da tabela (fatias 3 a 6).
+Fatia 3 (17/12/2026): as candidatas estão no estado (`Estado.candidatas`, modelos em `consultora/cardapio/receitas.py`, testes em `consultora/tests/test_receitas.py`). Cada uma guarda nome, URL da fonte, rendimento em porções, situação e motivo da rejeição. O que a fatia definiu, dentro dessa decisão:
+
+- A situação da candidata tem três valores: `apresentada`, `aceita` e `rejeitada`. "Aceita" quer dizer que ela gostou; a situação do prato (em avaliação, viável, descartado, aceito) é outro campo, da fatia 4.
+- O schema recusa candidata sem endereço de página (http ou https), rejeitada sem motivo e motivo em candidata não rejeitada. Um arquivo assim é ilegível (regra 3).
+- O rendimento pode ser nulo: a página não informou. Não há valor estimado no arquivo (RNF-04).
+- A mesma página é reconhecida sem protocolo, `www.`, barra final, âncora e parâmetros de rastreio. Registrar de novo atualiza nome e rendimento e mantém a situação.
+- Um arquivo de estado das fatias 0 a 2 continua legível: o campo novo tem padrão vazio, e a versão do schema segue em 1.
+
+Ainda não existe: a função da invariante e a regra 1 completa (fatia 4), os demais grupos da tabela (fatias 4 a 6).
 
 ## Em aberto
 

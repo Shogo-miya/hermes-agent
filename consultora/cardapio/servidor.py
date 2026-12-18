@@ -16,8 +16,11 @@ from cardapio.cozinha import descrever_cozinha, descrever_registro, registrar_re
 from cardapio.despensa import Despensa, corrigir_item, descrever_item, descrever_pendencias, montar_despensa
 from cardapio.despensa import informar_embalagem as nucleo_informar_embalagem
 from cardapio.erros import EntradaInvalida, ErroDeDominio, PlanilhaInvalida
-from cardapio.estado import carregar, gravar
+from cardapio.estado import Estado, carregar, gravar
 from cardapio.planilha import ler_planilha
+from cardapio.receitas import avaliar_candidata as nucleo_avaliar_candidata
+from cardapio.receitas import descrever_candidata, o_que_evitar
+from cardapio.receitas import registrar_candidatas as nucleo_registrar_candidatas
 
 NOME_SERVIDOR = "cardapio"
 VAR_ESTADO = "ESTADO_PATH"
@@ -86,6 +89,16 @@ def _resposta_do_item(despensa: Despensa | None, ingrediente: str, **campos: Any
     }
 
 
+def _resposta_das_receitas(estado: Estado, **campos: Any) -> dict[str, Any]:
+    return {
+        "erro": None,
+        "aviso": None,
+        **campos,
+        "candidatas": [descrever_candidata(c) for c in estado.candidatas],
+        "para_as_proximas_buscas": o_que_evitar(estado.candidatas, estado.cozinha),
+    }
+
+
 def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) -> MCPServer:
     servidor = MCPServer(
         NOME_SERVIDOR,
@@ -106,7 +119,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
 
     @servidor.tool()
     def consultar_estado() -> dict[str, Any]:
-        """Devolve tudo o que já está registrado: cozinha, despensa, pratos e orçamento.
+        """Devolve tudo o que já está registrado: cozinha, despensa, receitas e orçamento.
 
         Use no começo de cada conversa, para retomar de onde parou, e sempre que
         ela perguntar o que você já sabe. Item da cozinha que não aparece em
@@ -115,6 +128,10 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         técnica ou conta com aquela condição; `nao_tem`, que não.
         `estado.despensa` nulo quer dizer que a planilha ainda não foi lida; para
         ver a despensa com os custos, use `ler_despensa`.
+        `estado.candidatas` são as receitas já mostradas a ela, cada uma com a `url` da
+        fonte e a `situacao`: `apresentada` (ela ainda não respondeu), `aceita` (ela
+        gostou e quer seguir; ainda falta conferir a cozinha e os ingredientes) ou
+        `rejeitada`, com o `motivo_da_rejeicao`. Receita rejeitada não é oferecida de novo.
         Se `aviso` vier preenchido, conte a ela o que aconteceu.
         """
         carga = carregar(caminho_estado)
@@ -206,6 +223,60 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
             "registradas": [descrever_registro(r) for r in registros],
             "cozinha": descrever_cozinha(cozinha),
         }
+
+    @servidor.tool()
+    def registrar_candidatas(candidatas: list[dict[str, Any]]) -> dict[str, Any]:
+        """Guarda as receitas que você vai mostrar a ela, cada uma com a página de onde veio.
+
+        Chame antes de apresentar, com todas as receitas da vez, depois de ler a página de
+        cada uma. Só apresente a ela o que voltar em `registradas`.
+        Cada entrada de `candidatas` tem:
+        - `nome`: o nome do prato, curto, como ela reconheceria.
+        - `url`: o endereço da página da receita, o mesmo que você leu. Sem ele a receita é recusada.
+        - `rendimento_porcoes`: quantas porções a página diz que rende, em número inteiro.
+          Se a página não diz, não preencha: não estime.
+        Não há campo de custo nem de compras: nesta etapa não se fala disso.
+        Uma receita que ela já rejeitou é recusada, pela mesma página ou pelo mesmo nome, e o
+        `erro` traz o motivo dela. Registrar de novo a mesma página só atualiza nome e rendimento.
+        Devolve `registradas`, todas as `candidatas` com a situação de cada uma, e
+        `para_as_proximas_buscas`: os motivos das rejeições e o que ela disse que a cozinha
+        não tem. Com `erro`, nada foi gravado.
+        """
+        carga = carregar(caminho_estado)
+        try:
+            novas, registradas = nucleo_registrar_candidatas(carga.estado.candidatas, candidatas)
+        except ErroDeDominio as erro:
+            return _resposta_das_receitas(carga.estado, erro=str(erro), aviso=carga.aviso, registradas=[])
+        estado = carga.estado.com_candidatas(novas)
+        gravar(caminho_estado, estado)
+        return _resposta_das_receitas(estado, aviso=carga.aviso, registradas=[descrever_candidata(c) for c in registradas])
+
+    @servidor.tool()
+    def avaliar_candidata(receita: str, decisao: str, motivo: str | None = None) -> dict[str, Any]:
+        """Grava o que ela achou de uma receita mostrada, ou a mudança de ideia dela.
+
+        Chame no mesmo turno em que ela responder, uma vez por receita.
+        - `receita`: o nome ou a `url` da receita, como está em `candidatas`.
+        - `decisao`: `aceita` (ela gostou e quer seguir com essa; ainda não é prato do cardápio,
+          falta conferir a cozinha e os ingredientes), `rejeitada` (ela não quer) ou
+          `apresentada` (ela voltou atrás ou ainda vai pensar).
+        - `motivo`: só na rejeição, e obrigatório nela: o que ela disse, em poucas palavras
+          ("dá trabalho demais", "não gosta de peixe"). Se ela não disse, pergunte antes.
+        A decisão é dela: não aceite nem rejeite por conta própria.
+        Devolve a `candidata` como ficou, a `situacao_anterior` e `para_as_proximas_buscas`,
+        com os motivos das rejeições e o que a cozinha não tem. Com `erro`, nada foi gravado.
+        """
+        carga = carregar(caminho_estado)
+        try:
+            novas, avaliacao = nucleo_avaliar_candidata(carga.estado.candidatas, receita, decisao, motivo)
+        except ErroDeDominio as erro:
+            return _resposta_das_receitas(carga.estado, erro=str(erro), aviso=carga.aviso, candidata=None, situacao_anterior=None)
+        estado = carga.estado.com_candidatas(novas)
+        gravar(caminho_estado, estado)
+        return _resposta_das_receitas(
+            estado, aviso=carga.aviso,
+            candidata=descrever_candidata(avaliacao.candidata), situacao_anterior=avaliacao.anterior.value,
+        )
 
     return servidor
 

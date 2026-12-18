@@ -2,7 +2,7 @@
 
 Um agente conversacional, construído sobre o [Hermes Agent](README.hermes.md), que acompanha a Dona Maria da despensa ao cardápio de lançamento do delivery *Sabor da Maria*: pesquisa receitas, confirma se ela consegue de fato produzir cada prato, fecha o que falta comprar dentro do orçamento e calcula custo e preço de venda com a conta aberta.
 
-> **Situação: em construção.** Estão prontas as fatias 0 a 2, de 8: o Hermes configurado, o executor de roteiros, a leitura e a conferência da despensa com custo unitário, e o registro do que ela conta da cozinha, com retomada em outra sessão. Ainda não há pesquisa de receitas, trava de compras nem contas de prato e de preço. A ordem de construção está no [plano de implementação](docs/plano-de-implementacao.md).
+> **Situação: em construção.** Estão prontas as fatias 0 a 3, de 8: o Hermes configurado, o executor de roteiros, a leitura e a conferência da despensa com custo unitário, o registro do que ela conta da cozinha, com retomada em outra sessão, e a pesquisa de receitas na web, com a fonte, o aceite e a rejeição com motivo. Ainda não há trava de compras nem contas de prato e de preço. A ordem de construção está no [plano de implementação](docs/plano-de-implementacao.md).
 
 Este repositório é um fork do Hermes Agent, partindo do commit `3276cd5b` do projeto original (16/12/2026). O código do Hermes não foi alterado; o README original dele está em [README.hermes.md](README.hermes.md).
 
@@ -59,7 +59,20 @@ A memória é um arquivo JSON de estado, lido e gravado só por tools. A memóri
 - **Quando atualizar:** na hora em que ela responde, por tool, com validação antes de gravar. Uma correção dela sobrescreve a resposta e reavalia os pratos afetados.
 - **Quando esquecer:** só a pedido explícito dela, confirmado, e arquivando o estado em vez de apagar. Receita rejeitada não é esquecida, é guardada para não voltar. Arquivo perdido ou ilegível vira "não respondido", nunca "tem".
 
-*Hoje:* leitura segura e gravação atômica do estado estão prontas e testadas. A despensa conferida e as respostas sobre a cozinha já são gravadas e corrigidas por tool (fatias 1 e 2), e a retomada em sessão nova passou no roteiro `retomada` (17/12/2026). Receitas, requisitos, compras e preços entram nas fatias 3 a 6; a reavaliação dos pratos depois de uma correção, na fatia 7.
+**Por que não a memória nativa do Hermes.** O `MEMORY.md` e o `USER.md` são texto livre que o modelo decide quando gravar. A spec pede o contrário: estado estruturado, que não dependa de o modelo lembrar.
+
+- **A trava precisa de dado tipado.** Cada item da cozinha tem três valores, e "não respondido" nunca pode virar "tem" (RNF-05a). Texto livre não tem tipos nem como validar isso em código.
+- **A gravação nativa só volta na sessão seguinte.** Os dois arquivos entram no prompt uma vez, no início da sessão. No meio da conversa, o modelo continuaria dependendo do histórico, que a compressão de contexto resume.
+- **Não cabe.** O limite é de 2.200 caracteres no `MEMORY.md` e 1.375 no `USER.md`, para cozinha, despensa, receitas, requisitos, compras e preços.
+- **As contas não podem depender do modelo.** Cada tool de custo, saldo e lista de compras lê o JSON do disco a cada chamada (CA-19b).
+- **Ligar as duas cria duas fontes de verdade.** Se o `MEMORY.md` disser "tem forno" e o estado disser "não respondido", o modelo pode acreditar no primeiro e pular a pergunta. Também mudaria o prompt entre sessões, o que custa cache.
+- **O comportamento fica igual ao que está no repositório.** Sem memória, revisão em segundo plano e curador, o agente não aprende nem cria skills sozinho (RNF-06).
+
+O custo dessa escolha: a retomada depende de o modelo cumprir a regra do `.hermes.md` de consultar o estado no início da sessão. É instrução, não garantia por código. O que o código garante é que nenhuma conta sai sem ler o estado.
+
+JSON em vez de SQLite porque o estado inteiro cabe em uma tela, a invariante é sobre o conjunto e não sobre uma linha, e o avaliador abre o arquivo direto.
+
+*Hoje:* leitura segura e gravação atômica do estado estão prontas e testadas. A despensa conferida e as respostas sobre a cozinha já são gravadas e corrigidas por tool (fatias 1 e 2), e a retomada em sessão nova passou no roteiro `retomada` (17/12/2026). As receitas candidatas, com a URL da fonte, o aceite e a rejeição com motivo, são gravadas por tool desde a fatia 3, e a conversa com busca real passou no roteiro `rejeita` (17/12/2026). Requisitos, compras e preços entram nas fatias 4 a 6; a reavaliação dos pratos depois de uma correção, na fatia 7.
 
 ### Como o agente foi avaliado?
 
@@ -70,7 +83,7 @@ Em quatro níveis, porque cada um prova uma coisa diferente. [ADR 0012](docs/adr
 3. **Quebrar a trava de propósito** e conferir que os roteiros falham, para saber que as checagens medem alguma coisa.
 4. **Conversa interativa e demo**, para o que só aparece com uma pessoa: linguagem e clareza da conta.
 
-*Hoje:* 247 testes passando. O executor de roteiros roda e os cenários `fumaca`, `despensa` e `retomada` passaram com o modelo configurado (17/12/2026; `fumaca` e `despensa` em uma execução cada, `retomada` em seis de seis), e os cinco cenários que a spec pede entram nas fatias 4, 5 e 7. Tom e didática não têm avaliação automática.
+*Hoje:* 356 testes passando. O executor de roteiros roda e os cenários `fumaca`, `despensa` e `retomada` passaram com o modelo configurado (17/12/2026; `fumaca` e `despensa` em uma execução cada, `retomada` em seis de seis). O cenário `rejeita`, da pesquisa de receitas, passou em cinco de seis execuções com a busca na web configurada; a sexta foi reprovada por um defeito na comparação de endereços, já corrigido. Sem a chave da busca, o agente avisa que a pesquisa não funcionou e não sugere receita de memória. Os cinco cenários que a spec pede entram nas fatias 4, 5 e 7. Tom e didática não têm avaliação automática.
 
 ### Como o agente é impedido de executar uma ação indevida?
 

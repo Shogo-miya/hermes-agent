@@ -211,11 +211,12 @@ FOGAO_SIM = {"grupo": "utensilios", "item": "fogão de 4 bocas", "resposta": "te
 MASSA_SIM = {"grupo": "tecnicas", "item": "massa fresca", "resposta": "tem"}
 
 
-def test_servidor_expoe_as_cinco_tools(tmp_path):
+def test_servidor_expoe_exatamente_as_tools_previstas(tmp_path):
     nomes, _ = _chamar(tmp_path / "estado.json", "consultar_estado")
 
     assert set(nomes) == {
         "consultar_estado", "ler_despensa", "informar_embalagem", "corrigir_item_da_despensa", "registrar_cozinha",
+        "registrar_candidatas", "avaliar_candidata",
     }
 
 
@@ -303,3 +304,135 @@ def test_estado_ilegivel_vira_aviso_na_resposta_da_cozinha(tmp_path):
 
     assert "não pôde ser lido" in corpo["aviso"]
     assert _estado_em_disco(estado)["cozinha"]["utensilios"] == {"forno": "nao_tem"}
+
+
+# --- receitas candidatas (fatia 3) -------------------------------------------------------
+
+FEIJOADA = {"nome": "Feijoada simples", "url": "https://receitas.example/feijoada", "rendimento_porcoes": 6}
+ESCONDIDINHO = {"nome": "Escondidinho de carne", "url": "https://cozinha.example/escondidinho"}
+
+
+def test_servidor_expoe_as_tools_de_receita(tmp_path):
+    nomes, _ = _chamar(tmp_path / "estado.json", "consultar_estado")
+
+    assert {"registrar_candidatas", "avaliar_candidata"} <= set(nomes)
+
+
+def test_registrar_candidatas_grava_a_fonte_e_o_rendimento(tmp_path):
+    estado = tmp_path / "estado.json"
+
+    corpo = _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA, ESCONDIDINHO]})
+
+    assert corpo["erro"] is None
+    assert [c["nome"] for c in corpo["registradas"]] == ["Feijoada simples", "Escondidinho de carne"]
+    assert corpo["candidatas"] == [
+        {**FEIJOADA, "situacao": "apresentada", "motivo_da_rejeicao": None},
+        {**ESCONDIDINHO, "rendimento_porcoes": None, "situacao": "apresentada", "motivo_da_rejeicao": None},
+    ]
+    assert _estado_em_disco(estado)["candidatas"] == corpo["candidatas"]
+
+
+def test_candidata_sem_url_devolve_erro_e_nada_e_gravado(tmp_path):
+    estado = tmp_path / "estado.json"
+    _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA]})
+    antes = estado.read_bytes()
+
+    corpo = _tool(estado, None, "registrar_candidatas", {"candidatas": [ESCONDIDINHO, {"nome": "Lasanha", "url": ""}]})
+
+    assert "endereço" in corpo["erro"]
+    assert corpo["registradas"] == []
+    assert [c["nome"] for c in corpo["candidatas"]] == ["Feijoada simples"]
+    assert estado.read_bytes() == antes
+
+
+def test_candidata_invalida_com_estado_vazio_nao_cria_o_arquivo(tmp_path):
+    estado = tmp_path / "estado.json"
+
+    corpo = _tool(estado, None, "registrar_candidatas", {"candidatas": []})
+
+    assert corpo["erro"]
+    assert not estado.exists()
+
+
+def test_avaliar_candidata_grava_a_rejeicao_com_o_motivo(tmp_path):
+    estado = tmp_path / "estado.json"
+    _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA, ESCONDIDINHO]})
+
+    corpo = _tool(
+        estado, None, "avaliar_candidata",
+        {"receita": "feijoada simples", "decisao": "rejeitada", "motivo": "dá trabalho demais"},
+    )
+
+    assert corpo["erro"] is None
+    assert corpo["candidata"] == {**FEIJOADA, "situacao": "rejeitada", "motivo_da_rejeicao": "dá trabalho demais"}
+    assert corpo["situacao_anterior"] == "apresentada"
+    assert corpo["para_as_proximas_buscas"]["rejeitadas"] == [{"nome": "Feijoada simples", "motivo": "dá trabalho demais"}]
+    assert _estado_em_disco(estado)["candidatas"][0]["motivo_da_rejeicao"] == "dá trabalho demais"
+
+
+def test_rejeicao_sem_motivo_devolve_erro_e_o_estado_fica_igual(tmp_path):
+    estado = tmp_path / "estado.json"
+    _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA]})
+    antes = estado.read_bytes()
+
+    corpo = _tool(estado, None, "avaliar_candidata", {"receita": "Feijoada simples", "decisao": "rejeitada"})
+
+    assert "motivo" in corpo["erro"]
+    assert corpo["candidata"] is None
+    assert estado.read_bytes() == antes
+
+
+def test_receita_rejeitada_nao_e_registrada_de_novo_nem_por_um_servidor_novo(tmp_path):
+    """CA-06 e RNF-05: a rejeição está no arquivo, não na conversa."""
+    estado = tmp_path / "estado.json"
+    _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA]})
+    _tool(estado, None, "avaliar_candidata", {"receita": FEIJOADA["url"], "decisao": "rejeitada", "motivo": "dá trabalho demais"})
+    antes = estado.read_bytes()
+
+    corpo = _tool(estado, None, "registrar_candidatas", {"candidatas": [ESCONDIDINHO, FEIJOADA]})
+
+    assert "dá trabalho demais" in corpo["erro"]
+    assert estado.read_bytes() == antes
+
+
+def test_as_tools_de_receita_lembram_o_que_a_cozinha_nao_tem(tmp_path):
+    """CA-10: o que ela disse que não tem filtra as próximas candidatas."""
+    estado = tmp_path / "estado.json"
+    _tool(estado, None, "registrar_cozinha", {"respostas": [FORNO_NAO, FOGAO_SIM]})
+
+    corpo = _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA]})
+
+    assert corpo["para_as_proximas_buscas"] == {"rejeitadas": [], "nao_tem_na_cozinha": ["forno"]}
+
+
+def test_as_tools_de_receita_nao_mexem_na_cozinha_nem_na_despensa(tmp_path, planilha_real):
+    estado = tmp_path / "estado.json"
+    _tool(estado, planilha_real, "ler_despensa")
+    _tool(estado, planilha_real, "registrar_cozinha", {"respostas": [FORNO_NAO]})
+    antes = _estado_em_disco(estado)
+
+    _tool(estado, planilha_real, "registrar_candidatas", {"candidatas": [FEIJOADA]})
+    _tool(estado, planilha_real, "avaliar_candidata", {"receita": "Feijoada simples", "decisao": "aceita"})
+
+    depois = _estado_em_disco(estado)
+    assert (depois["cozinha"], depois["despensa"]) == (antes["cozinha"], antes["despensa"])
+    assert depois["candidatas"][0]["situacao"] == "aceita"
+
+
+def test_consultar_estado_mostra_as_candidatas(tmp_path):
+    estado = tmp_path / "estado.json"
+    _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA]})
+
+    corpo = _tool(estado, None, "consultar_estado")
+
+    assert corpo["estado"]["candidatas"][0]["url"] == FEIJOADA["url"]
+
+
+def test_estado_ilegivel_vira_aviso_na_resposta_das_receitas(tmp_path):
+    estado = tmp_path / "estado.json"
+    estado.write_text("lixo", encoding="utf-8")
+
+    corpo = _tool(estado, None, "registrar_candidatas", {"candidatas": [FEIJOADA]})
+
+    assert "não pôde ser lido" in corpo["aviso"]
+    assert len(_estado_em_disco(estado)["candidatas"]) == 1

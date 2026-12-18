@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 import hermes_local
+from cardapio.estado import gravar
 from roteiros.cenario import Cenario, Execucao
 from roteiros.eventos import Turno, ler_eventos
 
@@ -83,6 +84,8 @@ def executar(cenario: Cenario, base: dict[str, str], agora: datetime | None = No
     estado = pasta / "estado.json"
     ambiente = hermes_local.ambiente_da_consultora(base, hermes_home=perfil)
     turnos: tuple[Turno, ...] = ()
+    if cenario.estado_inicial is not None:
+        gravar(estado, cenario.estado_inicial())
     try:
         # Um gateway que subiu só com o perfil principal recusa o perfil novo
         # (`profile_parked`) até a próxima varredura. Parado, sobe no primeiro

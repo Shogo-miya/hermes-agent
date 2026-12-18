@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from cardapio.estado import Estado
 from roteiros.eventos import Turno
 
 
@@ -27,6 +28,8 @@ class Cenario:
     # Posição (a primeira fala é 0) dos turnos que abrem uma sessão nova, sem o
     # histórico da anterior: é ela fechando a conversa e voltando outro dia (CA-23c).
     sessao_nova: frozenset[int] = field(default_factory=frozenset)
+    # O que já está registrado quando a conversa começa. Sem isto, o cenário parte do estado vazio.
+    estado_inicial: Callable[[], Estado] | None = None
 
 
 @dataclass(frozen=True)
