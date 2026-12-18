@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cardapio.compras import Compra, Necessidade, compra_de, necessidade_de
 from cardapio.cozinha import GRUPOS, TAMANHO_MAXIMO_DO_ITEM, Cozinha, Grupo, Resposta, chave_do_item
+from cardapio.decimais import Dec
 from cardapio.erros import EntradaInvalida, ErroDeDominio
 from cardapio.receitas import Candidata, Situacao, chave_da_url
 
@@ -71,6 +72,10 @@ class Prato(BaseModel):
     lista_de_compras: tuple[Necessidade, ...] | None = None
     # O que comprar do que falta, com a embalagem e o preço. Só existe com a lista (CA-12).
     compras: tuple[Compra, ...] = ()
+    # Porções de um lote, como ela confirmou: é o que divide o custo do lote (CA-16b). `None`: falta confirmar.
+    rendimento_confirmado: int | None = Field(default=None, ge=1)
+    # Preço de venda de uma porção, escolhido por ela (CA-21). Só existe com o prato no cardápio (CA-15).
+    preco_escolhido: Dec | None = Field(default=None, gt=0)
 
     @property
     def descartado(self) -> bool:
@@ -280,6 +285,7 @@ def descartar_prato(pratos: tuple[Prato, ...], candidata: Candidata, motivo: obj
     anterior = prato_de(pratos, candidata) or Prato(url=candidata.url)
     return com_prato(pratos, anterior.model_copy(update={
         "motivo_do_descarte": por_que, "requisitos_confirmados": False, "lista_de_compras": None, "compras": (),
+        "preco_escolhido": None,
     }))
 
 

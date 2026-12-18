@@ -7,8 +7,8 @@ Regras que este módulo garante:
 - toda alteração produz um estado novo; a gravação é atômica;
 - a invariante do RNF-05a é checada em toda gravação e em toda leitura: um estado
   que a viola não vai para o disco, e um arquivo que a viola é ilegível;
-- saldo do orçamento e estoque disponível não são guardados: saem do cardápio e
-  das compras a cada leitura (regra 5 do ADR 0003).
+- saldo do orçamento, estoque disponível, CMV e lucro não são guardados: saem do
+  cardápio e das compras a cada leitura (regra 5 do ADR 0003).
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from cardapio import orcamento
+from cardapio import orcamento, preco
 from cardapio.cozinha import Cozinha, Grupo, Resposta
 from cardapio.decimais import Dec
 from cardapio.despensa import Despensa
@@ -97,11 +97,16 @@ class InvarianteViolada(ErroDeDominio):
 def violacoes(estado: Estado) -> tuple[str, ...]:
     """A invariante do RNF-05a sobre o estado inteiro. Vazio quer dizer que ela vale.
 
-    Duas partes: nenhuma lista de compras com a trava fechada, e nenhum prato no
+    Três partes: nenhuma lista de compras com a trava fechada; nenhum prato no
     cardápio (com valor abatido do orçamento) sem a trava, sem a conta fechada ou
-    acima do saldo.
+    acima do saldo; e nenhum preço escolhido em prato fora do cardápio (CA-15).
     """
-    return violacoes_dos_pratos(estado.pratos, estado.candidatas, estado.cozinha) + orcamento.violacoes(estado.quadro)
+    quadro = estado.quadro
+    return (
+        violacoes_dos_pratos(estado.pratos, estado.candidatas, estado.cozinha)
+        + orcamento.violacoes(quadro)
+        + preco.violacoes(quadro)
+    )
 
 
 def reavaliar(estado: Estado) -> tuple[Estado, tuple[str, ...]]:
@@ -109,13 +114,16 @@ def reavaliar(estado: Estado) -> tuple[Estado, tuple[str, ...]]:
 
     Retira a lista de compras dos pratos que deixaram de cumprir a trava e tira do
     cardápio os que deixaram de fechar; o valor volta ao orçamento e o estoque fica
-    livre, porque os dois são derivados. Devolve o estado e o nome dos pratos que
-    perderam a lista. Quem saiu do cardápio sai de `orcamento.fora_do_cardapio`.
+    livre, porque os dois são derivados. O prato que sai do cardápio perde o preço
+    que ela tinha escolhido. Devolve o estado e o nome dos pratos que perderam a
+    lista. Quem saiu do cardápio sai de `orcamento.fora_do_cardapio`.
     """
     pratos, afetados = retirar_listas_sem_trava(estado.pratos, estado.candidatas, estado.cozinha)
     com_pratos = estado.com_pratos(pratos) if afetados else estado
     cardapio = orcamento.reavaliar(com_pratos.quadro)
     novo = com_pratos if cardapio == com_pratos.cardapio else com_pratos.com_cardapio(cardapio)
+    sem_precos = preco.sem_precos_fora_do_cardapio(novo.pratos, novo.cardapio)
+    novo = novo if sem_precos == novo.pratos else novo.com_pratos(sem_precos)
     nomes = {c.url: c.nome for c in estado.candidatas}
     return novo, tuple(nomes.get(p.url, p.url) for p in afetados)
 

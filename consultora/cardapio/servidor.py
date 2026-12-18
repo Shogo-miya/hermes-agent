@@ -16,13 +16,14 @@ from cardapio.cozinha import descrever_cozinha, descrever_registro, registrar_re
 from cardapio.despensa import Despensa, corrigir_item, descrever_item, descrever_pendencias, montar_despensa
 from cardapio.despensa import informar_embalagem as nucleo_informar_embalagem
 from cardapio.erros import EntradaInvalida, ErroDeDominio, PlanilhaInvalida
-from cardapio import relato
+from cardapio import relato, relato_de_preco
 from cardapio.estado import Estado, carregar, gravar, gravar_reavaliando
 from cardapio.planilha import ler_planilha
 from cardapio.receitas import avaliar_candidata as nucleo_avaliar_candidata
 from cardapio.receitas import descrever_candidata, o_que_evitar
 from cardapio.receitas import registrar_candidatas as nucleo_registrar_candidatas
 from cardapio.tools_de_compras import registrar_tools_de_compras
+from cardapio.tools_de_preco import registrar_tools_de_preco
 from cardapio.tools_de_pratos import registrar_tools_de_pratos
 
 NOME_SERVIDOR = "cardapio"
@@ -147,8 +148,12 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         `cardapio` são os pratos aceitos, na ordem em que entraram. `orcamento` traz o valor
         inicial, o que cada prato do cardápio gastou, com a conta, e o `saldo`. `estoque` traz os
         ingredientes que mudaram em relação à despensa: o que está `comprometido` com o cardápio,
-        o que foi `comprado` e o que continua `disponivel`. Todo valor em reais e toda quantidade
-        saem daqui prontos: repasse como vieram, sem somar nem arredondar.
+        o que foi `comprado` e o que continua `disponivel`. `precos` traz, para cada prato do
+        cardápio, o custo dos ingredientes do lote e por porção, o preço mínimo, o preço que ela
+        escolheu com o lucro por porção, e em `falta` o que ainda não foi feito (confirmar o
+        rendimento, escolher o preço); a conta passo a passo sai de `calcular_preco`. Prato que sai
+        do cardápio perde o preço escolhido. Todo valor em reais e toda quantidade saem daqui
+        prontos: repasse como vieram, sem somar nem arredondar.
         Se `aviso` vier preenchido, conte a ela o que aconteceu.
         """
         carga = carregar(caminho_estado)
@@ -159,6 +164,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
             "cardapio": relato.descrever_cardapio(quadro),
             "orcamento": relato.descrever_orcamento(quadro),
             "estoque": relato.descrever_estoque(quadro),
+            "precos": relato_de_preco.descrever_precos(quadro),
             "aviso": carga.aviso,
         }
 
@@ -325,6 +331,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
 
     registrar_tools_de_pratos(servidor, caminho_estado)
     registrar_tools_de_compras(servidor, caminho_estado)
+    registrar_tools_de_preco(servidor, caminho_estado)
     return servidor
 
 

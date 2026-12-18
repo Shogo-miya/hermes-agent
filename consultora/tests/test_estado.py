@@ -311,6 +311,8 @@ def test_prato_com_lista_liberada_volta_do_arquivo(tmp_path):
             "item_da_despensa": None, "correspondencia_confirmada": False,
         }],
         "compras": [],
+        "rendimento_confirmado": None,
+        "preco_escolhido": None,
     }]
 
 
