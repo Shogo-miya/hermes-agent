@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from cardapio.cozinha import Cozinha, Grupo, Resposta
 from cardapio.decimais import Dec
 from cardapio.despensa import Despensa
+from cardapio.receitas import Candidata
 
 VERSAO_SCHEMA = 1
 ORCAMENTO_INICIAL = Decimal("80.00")
@@ -40,9 +41,14 @@ class Estado(BaseModel):
     cozinha: Cozinha = Field(default_factory=Cozinha)
     # A planilha depois de lida, com o que ela já resolveu. `None`: ainda não foi lida.
     despensa: Despensa | None = None
+    # Receitas achadas na web e mostradas a ela, com a fonte e o que ela achou (CA-04, CA-06).
+    candidatas: tuple[Candidata, ...] = ()
 
     def com_despensa(self, despensa: Despensa) -> Estado:
         return self.model_copy(update={"despensa": despensa})
+
+    def com_candidatas(self, candidatas: tuple[Candidata, ...]) -> Estado:
+        return self.model_copy(update={"candidatas": candidatas})
 
     def com_cozinha(self, cozinha: Cozinha) -> Estado:
         return self.model_copy(update={"cozinha": cozinha})

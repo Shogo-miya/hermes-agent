@@ -185,3 +185,74 @@ def test_com_resposta_preserva_a_despensa(planilha_real):
 
     assert novo.despensa == com_despensa.despensa
     assert novo.cozinha.resposta("tecnicas", "massa fresca") is Resposta.TEM
+
+
+# --- receitas candidatas (fatia 3) -------------------------------------------------------
+
+CANDIDATA = {"nome": "Feijoada simples", "url": "https://receitas.example/feijoada", "rendimento_porcoes": 6}
+
+
+def _com_candidata_rejeitada():
+    from cardapio.receitas import avaliar_candidata, registrar_candidatas
+
+    candidatas, _ = registrar_candidatas((), [CANDIDATA])
+    return Estado().com_candidatas(avaliar_candidata(candidatas, "Feijoada simples", "rejeitada", "dá trabalho demais")[0])
+
+
+def test_estado_vazio_nao_tem_candidatas():
+    assert Estado().candidatas == ()
+
+
+def test_estado_da_fatia_2_sem_candidatas_continua_legivel(tmp_path):
+    caminho = tmp_path / "estado.json"
+    caminho.write_text(json.dumps({"versao_schema": 1, "cozinha": {"utensilios": {"forno": "nao_tem"}}}), encoding="utf-8")
+
+    carga = carregar(caminho)
+
+    assert carga.aviso is None
+    assert carga.estado.candidatas == ()
+    assert carga.estado.cozinha.resposta("utensilios", "forno") is Resposta.NAO_TEM
+
+
+def test_candidata_rejeitada_volta_do_arquivo_com_a_fonte_e_o_motivo(tmp_path):
+    caminho = tmp_path / "estado.json"
+    estado = _com_candidata_rejeitada()
+
+    gravar(caminho, estado)
+
+    assert carregar(caminho).estado == estado
+    assert json.loads(caminho.read_text(encoding="utf-8"))["candidatas"] == [
+        {**CANDIDATA, "situacao": "rejeitada", "motivo_da_rejeicao": "dá trabalho demais"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "candidata",
+    [
+        {"nome": "Feijoada simples"},
+        {**CANDIDATA, "url": "feijoada"},
+        {**CANDIDATA, "situacao": "rejeitada"},
+        {**CANDIDATA, "situacao": "aceita", "motivo_da_rejeicao": "não gostou"},
+        {**CANDIDATA, "rendimento_porcoes": 0},
+        {**CANDIDATA, "custo": "12.00"},
+    ],
+    ids=["sem_url", "url_que_nao_e_endereco", "rejeitada_sem_motivo", "aceita_com_motivo", "rendimento_zero", "campo_extra"],
+)
+def test_candidata_fora_do_schema_torna_o_arquivo_ilegivel(tmp_path, candidata):
+    """RNF-03: no arquivo não existe receita sem fonte nem rejeição sem motivo."""
+    caminho = tmp_path / "estado.json"
+    caminho.write_text(json.dumps({"versao_schema": 1, "candidatas": [candidata]}), encoding="utf-8")
+
+    carga = carregar(caminho, agora=AGORA)
+
+    assert carga.aviso
+    assert carga.estado == Estado()
+
+
+def test_com_candidatas_preserva_a_cozinha_e_nao_altera_a_origem():
+    origem = Estado().com_resposta("utensilios", "forno", Resposta.NAO_TEM)
+
+    novo = origem.com_candidatas(_com_candidata_rejeitada().candidatas)
+
+    assert origem.candidatas == ()
+    assert novo.cozinha == origem.cozinha

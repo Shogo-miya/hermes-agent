@@ -2,7 +2,7 @@
 
 - **Status:** Proposto
 - **Data:** 2026-12-16
-- **Revisão:** 2026-12-16, reescrito com o Hermes instalado. Nada de busca foi rodado ainda.
+- **Revisão:** 2026-12-16, reescrito com o Hermes instalado. Em 2026-12-17, na fatia 3, a busca foi chamada pela primeira vez, sem chave: o caminho de falha foi conferido e o uso sem chave foi descartado. Nenhuma busca devolveu resultado ainda.
 - **Fecha na spec:** ponto D (provedor de busca na web)
 - **Relacionados:** [0006](0006-context-files-e-skills.md), [0007](0007-empacotamento-e-superficie-de-tools.md), [0011](0011-barreiras-contra-acao-indevida.md)
 
@@ -54,7 +54,7 @@ As regras de uso ficam na skill de pesquisa de receitas ([ADR 0006](0006-context
 | Alternativa | Por que não |
 |---|---|
 | Firecrawl (padrão do Hermes) | Tecnicamente equivalente. Fica como segunda opção: trocar é mudar uma linha e uma chave. Não foi comparado em teste com sites de receita brasileiros. |
-| Tavily sem chave (`web.provider_tier.tavily: free`) | Dispensaria o avaliador de criar conta, com limites menores e não documentados. Fica em "Em aberto": só vale se os limites servirem para uma sessão. |
+| Tavily sem chave (`web.provider_tier.tavily: free`) | Dispensaria o avaliador de criar conta. Testado em 17/12/2026: todas as buscas voltaram com `ip_rate_limit_exceeded` (ver "Em aberto", item resolvido). |
 | DuckDuckGo sem chave | Não extrai página. Sem o modo de preparo, o CA-07c não se cumpre. |
 | Backends separados (busca gratuita + extração paga) | O Hermes permite (`web.search_backend`, `web.extract_backend`), mas são duas configurações e dois pontos de falha. |
 | Tool de busca própria no servidor MCP | Reimplementa o que o Hermes já tem. |
@@ -79,6 +79,17 @@ Lido no código do fork (commit `3276cd5b`):
 
 Rodado na fatia 0: nada. O log mostra só o registro do provedor (`Plugin 'web-tavily' registered web provider: tavily`). Nenhuma busca foi feita, porque a fatia 0 não tem etapa de receitas.
 
+Lido no código do fork para a fatia 3:
+
+- `web.provider_tier.<provedor>: free` força o uso sem chave mesmo com `keyless_fallback: false`, e sem religar a segunda tentativa em outro provedor (`plugins/web/keyless_mcp.py:136-142`, `plugins/web/tavily/provider.py:79-86`).
+- O `web_extract` aceita até cinco endereços por chamada (`tools/web_tools.py:579-581`).
+
+Rodado na fatia 3 (Windows 11, 17/12/2026), com `TAVILY_API_KEY` vazia:
+
+- **Sem chave, a busca falha com mensagem clara e o agente a repassa.** No roteiro `rejeita` com a configuração versionada (`consultora/var/roteiros/roteiro-rejeita-20261217-221746-252523/eventos.jsonl`), as quatro chamadas de `web_search` e a de `web_extract` devolveram `TAVILY_API_KEY is not set. Get a key at https://app.tavily.com/home ...`. A resposta à Dona Maria: "a pesquisa não funcionou porque falta configurar o acesso à busca na internet. Sem conseguir conferir as receitas e as fontes, não tenho sugestões verificadas para lhe mostrar agora." Nenhuma receita foi sugerida de memória nem registrada. É o primeiro item de "Como verificar".
+- **Não houve troca de provedor.** O log do perfil só tem `Web search via tavily`.
+- **O modelo tenta ler endereços que não vieram de busca.** Depois das buscas falharem, chamou `web_extract` com cinco endereços montados por ele (`https://panelinha.com.br/receita/macarrao-a-bolonhesa` e outros). Com a busca funcionando, um endereço assim poderia existir e virar candidata sem ter passado por resultado de busca. A skill `pesquisar-receitas` passou a proibir; o roteiro confere a leitura da página, não a origem do endereço.
+
 ## Em aberto
 
 Tudo a confirmar na fatia 3, quando a pesquisa de receitas entra:
@@ -86,7 +97,11 @@ Tudo a confirmar na fatia 3, quando a pesquisa de receitas entra:
 - Quantos créditos do Tavily uma busca e uma extração consomem, para saber quantas sessões e quantas execuções de roteiro cabem no plano gratuito.
 - Qualidade da extração nos sites de receita brasileiros mais comuns. Se o modo de preparo vier cortado ou misturado com anúncios, testar Firecrawl.
 - Se a busca de preço de referência devolve valores utilizáveis ou se é melhor o agente perguntar o preço direto a ela.
-- Se o Tavily sem chave tem limites suficientes para uma sessão. Se tiver, o avaliador deixa de precisar criar conta.
+- ~~Se o Tavily sem chave tem limites suficientes para uma sessão.~~ **Derrubado em 17/12/2026: não tem.** Com `web.provider_tier.tavily: free` acrescentado só à cópia local de `config.modelo.yaml` (desfeito depois), o roteiro `rejeita` rodou com o Tavily sem chave (`consultora/var/roteiros/roteiro-rejeita-20261217-221948-789847/`; o log do perfil traz `Tavily keyless search`). As quatro buscas e a extração devolveram `{"error":{"code":"ip_rate_limit_exceeded","message":"Too many keyless requests from this IP address...","retry_after_seconds":60}}`, inclusive as três primeiras, feitas juntas. Uma busca isolada direto em `https://api.tavily.com/search`, com o cabeçalho `X-Tavily-Access-Mode: keyless`, 75 s depois, devolveu `HTTP/1.1 429 Too Many Requests` com `Retry-After: 600`, e outra, 5 s depois, também 429. Medido de um endereço IP só, em um dia. A decisão fica como está: o avaliador cria a chave.
+- **Com a chave, a busca e a extração funcionam (17/12/2026).** Seis execuções do roteiro `rejeita` e uma conversa na tela, todas com receitas achadas e páginas lidas (`consultora/var/roteiros/roteiro-rejeita-20261217-223309-283118/` e as cinco seguintes; detalhe no [plano](../plano-de-implementacao.md), "Situação da F3"). Os três itens acima ficam assim:
+  - Créditos: não medidos. Uma execução do `rejeita` faz de 4 a 8 buscas e de 3 a 5 extrações; falta ler o consumo no painel do Tavily.
+  - Qualidade da extração: parcial. O Panelinha veio com ingredientes, modo de preparo e rendimento legíveis; do Receitas Nestlé, o rendimento foi lido e registrado, e o texto extraído não foi conferido. O TudoGostoso veio com centenas de linhas de imagem de menu antes da receita, e o registro dos eventos, cortado em 5.000 caracteres, não mostra se a receita coube no limite. O Monta Encanta veio sem a lista de ingredientes, que na página é imagem. Não foi preciso testar o Firecrawl.
+  - Preço de referência: não testado; a busca de preço entra na fatia 5.
 
 ## Como verificar
 

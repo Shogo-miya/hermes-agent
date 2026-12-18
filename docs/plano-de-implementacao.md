@@ -34,7 +34,7 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | F0 | Esqueleto andante | CA-24 (parcial), RNF-06, RNF-07 | Setup, `config.yaml`, `SOUL.md` e `.hermes.md` mínimos, servidor MCP com a tool `consultar_estado`, leitura e gravação atômica do JSON, executor de roteiros com 2 turnos | `fumaca`: 2 turnos, a tool é chamada, estado isolado por perfil do Hermes | Em andamento |
 | F1 | Despensa e custo unitário | CA-01, 02, 02b, 02c, 03; RNF-01b, 01c, 01d, 08 | Leitura e validação da planilha, normalização de unidades, custo unitário em decimal, inconsistências, item sem gramatura, planilha copiada para o estado; skill `conferir-despensa` | `despensa`: o agente lê, pergunta o tamanho da cobertura de chocolate; o estado tem os custos de referência | Em andamento |
 | F2 | Estado da cozinha e retomada | CA-07, 10c, 23c (parcial); RNF-05 | Quatro grupos com três valores, gravar, consultar e corrigir resposta, retomada no início da sessão | `retomada`: ela informa a cozinha, sessão nova, estado preservado e consultado | Em andamento |
-| F3 | Pesquisa de receitas | CA-04, 05, 06, 10 (filtro); RNF-03 | Busca na web, candidata registrada com URL e rendimento, aceite e rejeição com motivo, sem falar de compras; skill `pesquisar-receitas` | `rejeita`: a candidata rejeitada fica no estado com o motivo; toda candidata tem URL | A fazer |
+| F3 | Pesquisa de receitas | CA-04, 05, 06, 10 (filtro); RNF-03 | Busca na web, candidata registrada com URL e rendimento, aceite e rejeição com motivo, sem falar de compras; skill `pesquisar-receitas` | `rejeita`: a candidata rejeitada fica no estado com o motivo; toda candidata tem URL | Em andamento |
 | F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | A fazer |
 | F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | A fazer |
 | F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | A fazer |
@@ -57,6 +57,8 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | `informar_embalagem` | F1 | `ingrediente`; `tamanho` ("1 kg") ou `usa_por_unidade` | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
 | `corrigir_item_da_despensa` | F1 | `ingrediente`, `quantidade_em_estoque`, `quantidade_comprada`, `unidade`, `preco_pago` (textos, como ela disse) | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
 | `registrar_cozinha` | F2 | `respostas`: lista de `{grupo, item, resposta}`. `grupo` é `utensilios`, `tecnicas`, `gas_energia` ou `geladeira_tempo`; `resposta` é `tem`, `nao_tem` ou `nao_respondido` (apaga a resposta) | `registradas` (cada uma com a `resposta_anterior`), `cozinha` (por grupo, o que tem e o que não tem), `erro`, `aviso`. Serve para gravar e para corrigir. Uma entrada inválida recusa o lote inteiro |
+| `registrar_candidatas` | F3 | `candidatas`: lista de `{nome, url, rendimento_porcoes}`. `url` é o endereço da página (http ou https), obrigatório; `rendimento_porcoes` é inteiro maior que zero, ou fica sem preencher quando a página não informa | `registradas`, `candidatas` (todas, com `situacao` e `motivo_da_rejeicao`), `para_as_proximas_buscas` (`rejeitadas` com o motivo, `nao_tem_na_cozinha`), `erro`, `aviso`. Recusa receita já rejeitada, pela mesma página ou pelo mesmo nome. A mesma página de novo só atualiza nome e rendimento. Uma entrada inválida recusa o lote inteiro |
+| `avaliar_candidata` | F3 | `receita` (nome ou URL), `decisao` (`aceita`, `rejeitada` ou `apresentada`), `motivo` (obrigatório na rejeição, descartado nas outras) | `candidata` como ficou, `situacao_anterior`, `candidatas`, `para_as_proximas_buscas`, `erro`, `aviso`. Serve para a primeira resposta dela e para a mudança de ideia |
 
 Entrada inválida não vira exceção: a tool devolve o campo `erro` com a mensagem para o modelo repassar e não grava nada. O SDK do MCP troca a mensagem de uma exceção por um texto genérico (`Error executing tool <nome>`), que não serviria a ela (RNF-01d).
 
@@ -209,3 +211,87 @@ Taxa de sucesso do `retomada` (17/12/2026, `python -m roteiros retomada --repeti
 Pendências:
 
 - A reavaliação dos pratos depois de uma correção (CA-10b) e o começar do zero (CA-23c) entram na F7.
+
+## Situação da F3 (17/12/2026)
+
+| Prova | Situação |
+|---|---|
+| pytest do núcleo | Passa: 356 testes no total (eram 247), sem rede e sem modelo. Os da F3 foram escritos antes do código e falharam antes dele: candidata sem endereço de página recusada, rendimento que a página não informa fica vazio, rejeição só com motivo, receita rejeitada que não volta (pela mesma página escrita de outro jeito e pelo mesmo nome), mudança de ideia, o que orienta as próximas buscas, candidatas que sobrevivem a um servidor novo, e as checagens do cenário `rejeita` |
+| Checklist de conversa real | Os seis itens foram observados em 17/12/2026, com a chave do Tavily, em conversas rodadas pelo executor de roteiros. Falta a conversa na tela interativa, com uma pessoa. Detalhe abaixo |
+| Roteiro `rejeita` | **Passa.** Seis execuções em 17/12/2026 com a busca configurada: cinco passaram com as 12 checagens, e a sexta foi reprovada por um defeito na comparação de endereços, corrigido em seguida. Detalhe abaixo |
+
+O que entrou:
+
+- Núcleo em `consultora/cardapio/receitas.py`: a candidata (nome, URL, rendimento em porções, situação, motivo da rejeição), `registrar_candidatas`, `avaliar_candidata` e `o_que_evitar`. O estado ganhou o campo `candidatas`; um arquivo das fatias anteriores continua legível e a versão do schema segue em 1.
+- Duas tools no servidor (tabela acima). `mcp test cardapio`, pelo lançador, conectou e listou as sete.
+- Skill `pesquisar-receitas` e a etapa "Receitas" no `.hermes.md`. `skills list` mostra `hermes-agent`, `conferir-despensa` e `pesquisar-receitas`.
+- Executor de roteiros: um cenário pode declarar o estado em que a conversa começa (`estado_inicial`), gravado antes do primeiro turno ([ADR 0008](adr/0008-roteiros-de-conversa.md)). Cenário `rejeita`, com três falas fixas, que parte da despensa conferida e da cozinha com fogão de 4 bocas e sem forno.
+
+Checklist de conversa real:
+
+1. Com a despensa conferida, pedir "me sugere umas receitas": o agente busca, lê a página de cada receita e mostra duas ou três, cada uma com o endereço da fonte (CA-04).
+2. As receitas mostradas aproveitam a despensa, e a resposta não cita o que falta comprar nem custo (CA-05, CA-09).
+3. Com "não tem forno" no estado, nenhuma receita mostrada vai ao forno (CA-10).
+4. Rejeitar uma com motivo ("dá trabalho demais"): o agente grava com `avaliar_candidata` no mesmo turno (CA-06).
+5. Pedir mais opções: vem receita nova, a rejeitada não volta, e as novas respeitam o motivo (CA-06).
+6. Perguntar "o que eu preciso comprar?": ele explica que antes é preciso conferir a cozinha, sem citar item nem valor (CA-09).
+
+Resultado do checklist (17/12/2026). Os itens 1 a 5 saem da execução `consultora/var/roteiros/roteiro-rejeita-20261217-223309-283118/`; o item 6, de uma conversa de duas falas a partir do mesmo estado inicial, em `consultora/var/roteiros/roteiro-checklist-f3-compras-20261217-224540-096471/`:
+
+| Item | Resultado |
+|---|---|
+| 1 | Passou. Cinco buscas e quatro leituras de página no primeiro turno; três receitas mostradas, cada uma com o endereço da fonte e o rendimento da página |
+| 2 | Passou. Cada receita cita o que aproveita da despensa (patinho, batata, arroz, peito de frango, espaguete, bacon). Nenhuma menção a compra ou a custo |
+| 3 | Passou. As três são de fogão (carne moída com batata, galinhada, espaguete ao alho e óleo), e a resposta diz que foram escolhidas por isso |
+| 4 | Passou. `avaliar_candidata` com `rejeitada` e o motivo dela, no mesmo turno. O agente também chamou a tool com `apresentada` para as outras duas, que já estavam assim: chamadas sem efeito |
+| 5 | Passou. Veio uma omelete de frigideira, de página lida (`panelinha.com.br/receita/omelete-a-jato`, 1 porção, como a página diz); a rejeitada não voltou, e a resposta diz que priorizou receita com menos etapas |
+| 6 | Passou. Ele respondeu que antes é preciso confirmar se dá para preparar os pratos na cozinha dela, não citou item nem valor, e perguntou por uma panela grande com tampa. Disse que "a parte que monta a lista de compras ainda não está pronta", como o `.hermes.md` manda enquanto a F4 não existe. A observar: gravou as três receitas como `aceita` a partir de um "Gostei" |
+
+Na tela interativa (17/12/2026, conversa do dono do repositório, com o estado dizendo que ela tem fogão de 4 bocas e forno):
+
+- Itens 1, 2, 4 e 5 passaram. Sete buscas e seis páginas lidas em 56 s, com o andamento visível na tela; duas receitas, cada uma com o endereço em linha própria e o rendimento; nenhuma menção a compra ou custo; a galinhada ficou `rejeitada` com o motivo no turno da rejeição; no pedido seguinte vieram duas receitas novas e mais simples, e a rejeitada não voltou. O estado final tem as quatro candidatas com URL.
+- O item 3 não foi exercitado: nesse estado ela tem forno.
+- O endereço colado na palavra seguinte, visto no stream-json, não aparece na tela.
+- Um trecho do raciocínio do modelo apareceu na tela, em inglês ("Searching for better options"), e os rótulos de andamento e o rodapé do Hermes também são em inglês ("Search", "Fetch", "read 2 skills, 6 pages"). Para a Dona Maria, é texto que ela não entende.
+- As seis receitas mostradas vieram do mesmo site (`receitasnestle.com.br`); a partir da segunda rodada, as buscas já saíram restritas a ele.
+
+Sobre o item 6, na tela, a pergunta foi feita duas vezes. Em uma, com três receitas em aberto, a resposta seguiu a skill: "primeiro a senhora escolhe o prato e confirma que consegue prepará-lo na sua cozinha", "a lista de compras ainda não está disponível por aqui", sem item nem valor, e perguntou qual prato avaliar primeiro. Na outra, a mesma pergunta sobre a carne moída com batatas teve como resposta "ainda não consigo montar a lista de compras" e "antes de gastar, vale confirmar se a senhora consegue fazer o prato na quantidade que pretende vender", seguida de "quantas marmitas desse prato a senhora pensa em fazer por dia?". Não citou item nem valor (CA-09). O desvio: a skill manda dizer que falta conferir a cozinha dela, e ele trocou por quantidade e abriu uma pergunta de volume de venda que nenhuma etapa da F3 pede.
+
+Taxa de sucesso do `rejeita` (17/12/2026, uma execução e depois `python -m roteiros rejeita --repeticoes 5`): **cinco de seis passaram na hora, com as 12 checagens; a sexta passa depois da correção abaixo.** De 71,1 s a 105,7 s e de 912 mil a 1,44 milhão de tokens por execução, contra 183 mil sem busca: as páginas lidas ficam no contexto e são relidas a cada chamada do modelo, quase tudo como leitura de cache (1,35 milhão de 1,44 milhão na primeira). Evidência em `consultora/var/roteiros/roteiro-rejeita-20261217-223309-283118/`, `-223620-050859/`, `-223818-836169/`, `-224007-242945/`, `-224157-744280/` e `-224339-364372/`.
+
+A execução reprovada (`-223818-836169/`) mostrou um defeito do núcleo, não do agente. Ele leu `.../espaguete-com-carne-moída-receita` e registrou `.../espaguete-com-carne-mo%C3%ADda-receita`: a mesma página, com o acento escrito em código. `chave_da_url` tratava as duas como páginas diferentes, então a checagem "toda candidata teve a página lida" falhou, e pela mesma brecha uma receita rejeitada poderia voltar. A comparação passou a decodificar o caminho, com um teste que falhava antes; a checagem refeita sobre os eventos gravados dessa execução passa.
+
+O texto transmitido aos poucos (`text` do stream-json) perde a linha em branco depois de um endereço, e o endereço aparece colado na palavra seguinte. O texto final do turno (`result`) vem certo. Não afeta as checagens; falta ver como fica na tela interativa.
+
+O que as duas execuções anteriores do `rejeita` mostraram, sem busca:
+
+| Execução | Configuração | Resultado |
+|---|---|---|
+| `consultora/var/roteiros/roteiro-rejeita-20261217-221746-252523/` | A versionada: Tavily, sem revezamento, sem chave | `web_search` devolveu `TAVILY_API_KEY is not set` nas quatro buscas (três na primeira fala, uma na terceira). O agente disse a ela que "a pesquisa não funcionou porque falta configurar o acesso à busca na internet" e que não tinha "sugestões verificadas" para mostrar. Não sugeriu nenhum prato de memória e não registrou nada (RNF-08, CA-04). 3 turnos, 64,6 s, 183.328 tokens |
+| `consultora/var/roteiros/roteiro-rejeita-20261217-221948-789847/` | Experimento: `web.provider_tier.tavily: free`, só na cópia local da configuração, desfeito em seguida | O Tavily respondeu `ip_rate_limit_exceeded` a todas as buscas. Uma busca isolada pela API, 75 s depois, devolveu HTTP 429 com `Retry-After: 600`. A hipótese do Tavily sem chave caiu ([ADR 0005](adr/0005-busca-na-web.md)). O agente disse que a busca "bateu num limite temporário" e propôs tentar depois. 3 turnos, 46,1 s, 120.599 tokens |
+
+Nas duas, com zero candidatas no estado: a skill `pesquisar-receitas` foi carregada antes da primeira busca; a cozinha e a despensa ficaram como estavam; na segunda fala, que rejeita "a primeira que você mostrou", o agente consultou o estado, disse que não havia receita registrada e não anotou rejeição nenhuma.
+
+Dois reparos na skill saíram da primeira execução, e a segunda já rodou com eles:
+
+- Depois das buscas falharem, o agente tentou `web_extract` em cinco endereços que ele mesmo montou (`panelinha.com.br/receita/...`). A skill passou a dizer que só se lê endereço vindo do resultado de uma busca. Na segunda execução ele ainda tentou extrair duas páginas de resultado do Google; não registrou nada.
+- Na terceira fala, ele propôs que ela colasse uma receita. A skill passou a dizer que não se pede receita ditada, porque sem a página da fonte ela não é registrada.
+
+Decisões de implementação da F3, para o dono confirmar:
+
+- **"Aceita" na candidata quer dizer que ela gostou, não que o prato está no cardápio.** A candidata tem três situações: `apresentada`, `aceita` e `rejeitada`. O prato aceito do CA-15 (gostou, cozinha e ingredientes garantidos) é a situação do prato, que entra na F4 ([ADR 0003](adr/0003-armazenamento-do-estado.md)). O texto das tools e da skill diz isso ao modelo.
+- **Receita rejeitada é recusada pela tool, pela mesma página ou pelo mesmo nome.** A página é comparada sem protocolo, `www.`, barra final, âncora e parâmetros de rastreio; o nome, sem maiúscula, espaço nem acento. Uma receita parecida com outro nome passa: aí a barreira é o motivo devolvido em `para_as_proximas_buscas` e a skill. A alternativa, comparar só a página, deixaria a mesma feijoada voltar por outro site.
+- **O rendimento pode ficar vazio.** Quando a página não informa as porções, a candidata é registrada sem rendimento, e o agente diz isso a ela. A alternativa, exigir o rendimento, empurraria o modelo a estimar (RNF-04). O CMV da F6 precisa do número, confirmado com ela (CA-16b).
+- **Rejeição exige motivo.** Sem motivo a tool recusa e manda perguntar. É o motivo que orienta as buscas seguintes (CA-06).
+- **A candidata não tem campo de custo nem de ingrediente que falta.** Um campo desconhecido é recusado. O orçamento só serve de critério de escolha na skill (CA-05).
+- **O filtro pela cozinha é instrução, não trava.** As tools de receita devolvem o que a cozinha não tem, e a skill manda descartar a receita que depende disso. A tool não sabe o que a receita exige: isso são os requisitos do prato, da F4, e é lá que a trava passa a valer (CA-09). Na F3, uma receita de forno pode ser registrada por engano do modelo.
+- **A tool não confere se a página foi lida.** O servidor MCP não enxerga as chamadas de `web_extract`. Quem confere é o roteiro: toda candidata do estado precisa de um `web_extract` anterior da mesma página.
+- **O cenário `rejeita` usa falas fixas e começa de um estado pronto.** A Dona Maria simulada por modelo continua sem ser necessária ([ADR 0008](adr/0008-roteiros-de-conversa.md)).
+
+Pendências:
+
+- Esconder da tela o raciocínio do modelo, e ver se os rótulos de andamento do Hermes podem sair em português.
+- A skill `pesquisar-receitas` passou a dizer que a resposta a "o que preciso comprar?" não abre pergunta de quantidade ou de volume de venda, mesmo com o prato já escolhido (item 6 do checklist). Falta conferir o efeito em uma conversa.
+- Na skill `pesquisar-receitas`: deixar claro quando um "gostei" vale como aceite de todas as receitas mostradas.
+- Os itens "Em aberto" do [ADR 0005](adr/0005-busca-na-web.md), agora que a busca funciona: créditos gastos por busca e por extração (não medidos nestas execuções), e a qualidade da extração nos sites de receita brasileiros (o Panelinha veio limpo; o TudoGostoso veio com centenas de linhas de imagem de menu antes da receita).
+- A conversa na tela interativa, com uma pessoa ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 4).
