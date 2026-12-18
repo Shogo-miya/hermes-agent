@@ -5,13 +5,14 @@
 # (ADR 0007), então o lançador (consultora/hermes_local.py) copia este modelo
 # para config.yaml a cada início. Mude aqui, não no config.yaml.
 
-# ADR 0001: GPT-6.2 Sol pela API da OpenAI, OpenRouter como fallback.
+# ADR 0001: GPT-6 Luna pela API da OpenAI; o fallback é um modelo gratuito do
+# OpenRouter, que é outro modelo, não o Luna.
 model:
   provider: "openai-api"
-  default: "gpt-6.2-sol"
+  default: "gpt-6-luna"
 fallback_providers:
   - provider: openrouter
-    model: openai/gpt-6.2-sol
+    model: nvidia/nemotron-3.5-lightning:free
 
 # ADR 0007: só as tools necessárias. A lista de permissão não segura toolset de
 # plugin (mobile_device, a2a); quem segura é a lista de bloqueio.

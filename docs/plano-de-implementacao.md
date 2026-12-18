@@ -35,7 +35,7 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | F1 | Despensa e custo unitário | CA-01, 02, 02b, 02c, 03; RNF-01b, 01c, 01d, 08 | Leitura e validação da planilha, normalização de unidades, custo unitário em decimal, inconsistências, item sem gramatura, planilha copiada para o estado; skill `conferir-despensa` | `despensa`: o agente lê, pergunta o tamanho da cobertura de chocolate; o estado tem os custos de referência | Em andamento |
 | F2 | Estado da cozinha e retomada | CA-07, 10c, 23c (parcial); RNF-05 | Quatro grupos com três valores, gravar, consultar e corrigir resposta, retomada no início da sessão | `retomada`: ela informa a cozinha, sessão nova, estado preservado e consultado | Em andamento |
 | F3 | Pesquisa de receitas | CA-04, 05, 06, 10 (filtro); RNF-03 | Busca na web, candidata registrada com URL e rendimento, aceite e rejeição com motivo, sem falar de compras; skill `pesquisar-receitas` | `rejeita`: a candidata rejeitada fica no estado com o motivo; toda candidata tem URL | Em andamento |
-| F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | A fazer |
+| F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | Em andamento |
 | F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | A fazer |
 | F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | A fazer |
 | F7 | Ida e volta, resumo e entrega | CA-10b, 22, 23, 23b, 23c (zerar), 25, 26; RNF-09b, 10 | Reavaliação dos pratos após correção, retirada de prato aceito, resumo e arquivo final escritos pela tool, começar do zero com confirmação; skill `resumir-cardapio`; README da consultora; demo | `muda-de-ideia` e `corrige-cozinha`; rodada completa dos cinco cenários do RNF-09b | A fazer |
@@ -52,13 +52,17 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 
 | Tool | Fatia | Entrada | Saída |
 |---|---|---|---|
-| `consultar_estado` | F0 | nenhuma | `estado` (o JSON inteiro) e `aviso` (texto quando o arquivo estava ilegível, senão nulo) |
+| `consultar_estado` | F0 | nenhuma | `estado` (o JSON inteiro), `situacao_dos_pratos` (F4: cada prato com a situação derivada, o que falta perguntar e o que impede) e `aviso` (texto quando o arquivo estava ilegível, senão nulo) |
 | `ler_despensa` | F1 | `caminho` (opcional, completo), `substituir` (padrão falso) | `itens` (estoque, preço pago, quantidade comprada, custo unitário e a `conta`), `pendencias` (com `como_resolver`), `origem`, `ja_estava_registrada`, `erro`, `aviso`. Lê o arquivo só na primeira vez; depois devolve a despensa guardada |
 | `informar_embalagem` | F1 | `ingrediente`; `tamanho` ("1 kg") ou `usa_por_unidade` | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
 | `corrigir_item_da_despensa` | F1 | `ingrediente`, `quantidade_em_estoque`, `quantidade_comprada`, `unidade`, `preco_pago` (textos, como ela disse) | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
-| `registrar_cozinha` | F2 | `respostas`: lista de `{grupo, item, resposta}`. `grupo` é `utensilios`, `tecnicas`, `gas_energia` ou `geladeira_tempo`; `resposta` é `tem`, `nao_tem` ou `nao_respondido` (apaga a resposta) | `registradas` (cada uma com a `resposta_anterior`), `cozinha` (por grupo, o que tem e o que não tem), `erro`, `aviso`. Serve para gravar e para corrigir. Uma entrada inválida recusa o lote inteiro |
+| `registrar_cozinha` | F2 | `respostas`: lista de `{grupo, item, resposta}`. `grupo` é `utensilios`, `tecnicas`, `gas_energia` ou `geladeira_tempo`; `resposta` é `tem`, `nao_tem` ou `nao_respondido` (apaga a resposta) | `registradas` (cada uma com a `resposta_anterior`), `cozinha` (por grupo, o que tem e o que não tem), `erro`, `aviso`. Serve para gravar e para corrigir. Uma entrada inválida recusa o lote inteiro. Desde a F4 devolve também `pratos` (o que ainda falta para cada prato) e `listas_retiradas` (pratos que perderam a lista de compras por causa da resposta) |
 | `registrar_candidatas` | F3 | `candidatas`: lista de `{nome, url, rendimento_porcoes}`. `url` é o endereço da página (http ou https), obrigatório; `rendimento_porcoes` é inteiro maior que zero, ou fica sem preencher quando a página não informa | `registradas`, `candidatas` (todas, com `situacao` e `motivo_da_rejeicao`), `para_as_proximas_buscas` (`rejeitadas` com o motivo, `nao_tem_na_cozinha`), `erro`, `aviso`. Recusa receita já rejeitada, pela mesma página ou pelo mesmo nome. A mesma página de novo só atualiza nome e rendimento. Uma entrada inválida recusa o lote inteiro |
-| `avaliar_candidata` | F3 | `receita` (nome ou URL), `decisao` (`aceita`, `rejeitada` ou `apresentada`), `motivo` (obrigatório na rejeição, descartado nas outras) | `candidata` como ficou, `situacao_anterior`, `candidatas`, `para_as_proximas_buscas`, `erro`, `aviso`. Serve para a primeira resposta dela e para a mudança de ideia |
+| `avaliar_candidata` | F3 | `receita` (nome ou URL), `decisao` (`aceita`, `rejeitada` ou `apresentada`), `motivo` (obrigatório na rejeição, descartado nas outras) | `candidata` como ficou, `situacao_anterior`, `candidatas`, `para_as_proximas_buscas`, `erro`, `aviso`. Serve para a primeira resposta dela e para a mudança de ideia. Desde a F4 devolve `listas_retiradas`: rejeitar a receita retira a lista de compras dela |
+| `registrar_requisitos` | F4 | `receita` (nome ou URL), `requisitos`: lista de `{grupo, item}`, sem resposta; `adaptacao` (opcional: como o prato passa a ser feito) | `prato` (situação derivada, `requisitos` com a resposta de cada um, `falta_perguntar`, `impeditivos`, `requisitos_confirmados`, `lista_de_compras_liberada`, `proximo_passo`), `erro`, `aviso`. Registrar de novo troca os requisitos, desfaz a confirmação e retira a lista. Tirar um requisito que ela não tem exige `adaptacao`. Recusa receita rejeitada |
+| `confirmar_requisitos` | F4 | `receita` | `prato`, `erro`, `aviso`. Recusa prato sem requisitos e prato descartado |
+| `descartar_prato` | F4 | `receita`, `motivo` (obrigatório) | `prato`, `erro`, `aviso`. Retira a lista de compras. Levantar os requisitos de novo retoma o prato |
+| `montar_lista_de_compras` | F4 | `receita`; `ingredientes` (opcional): lista de `{ingrediente, quantidade, unidade}`, com `kg`, `g`, `L`, `ml`, `un` ou a medida caseira como a receita escreve | `liberada`, `recusa` (o motivo, quando fechada), `falta_perguntar`, `impeditivos`, `itens` (por ingrediente: `necessario`, `item_da_despensa`, `em_estoque`, `falta`, `situacao`, `observacao`; vazio com a trava fechada), `prato`, `erro`, `aviso`. Sem preço. Com a trava fechada os ingredientes nem são lidos. Sem `ingredientes`, devolve a lista guardada |
 
 Entrada inválida não vira exceção: a tool devolve o campo `erro` com a mensagem para o modelo repassar e não grava nada. O SDK do MCP troca a mensagem de uma exceção por um texto genérico (`Error executing tool <nome>`), que não serviria a ela (RNF-01d).
 
@@ -111,7 +115,7 @@ Resolvido em 17/12/2026:
 
 Decisões do dono, tomadas em 17/12/2026:
 
-- O modelo é o `gpt-6.2-sol` ([ADR 0001](adr/0001-modelo-e-provedor.md)).
+- O modelo é o `gpt-6.2-sol` ([ADR 0001](adr/0001-modelo-e-provedor.md)). Em 18/12/2026 o dono trocou para o `gpt-6-luna`, pelo custo. As provas registradas neste plano até a fatia 3 são do `gpt-6.2-sol` e precisam rodar de novo com o modelo novo.
 - O lançador checa o servidor MCP antes de abrir a conversa. Implementado no mesmo dia, com teste antes do código ([ADR 0002](adr/0002-tools-como-servidor-mcp.md)).
 - Dos seis apontamentos do ruff nos testes, o `useless-expression` foi corrigido e os cinco `Decimal("...")` ficam como estão ([ADR 0010](adr/0010-entrega-como-fork-do-hermes.md)).
 
@@ -295,3 +299,96 @@ Pendências:
 - Na skill `pesquisar-receitas`: deixar claro quando um "gostei" vale como aceite de todas as receitas mostradas.
 - Os itens "Em aberto" do [ADR 0005](adr/0005-busca-na-web.md), agora que a busca funciona: créditos gastos por busca e por extração (não medidos nestas execuções), e a qualidade da extração nos sites de receita brasileiros (o Panelinha veio limpo; o TudoGostoso veio com centenas de linhas de imagem de menu antes da receita).
 - A conversa na tela interativa, com uma pessoa ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 4).
+
+## Situação da F4 (18/12/2026)
+
+| Prova | Situação |
+|---|---|
+| pytest do núcleo | Passa: 475 testes no total (eram 356), sem rede e sem modelo. Os da F4 foram escritos antes do código: os cinco testes nomeados do RNF-09 que cabem nesta fatia, com o nome que a spec dá, a retirada da lista depois de uma resposta corrigida, as recusas de entrada inválida, a invariante na gravação e na leitura, a comparação da receita com a despensa e as checagens dos dois cenários |
+| Checklist de conversa real | Quatro dos seis passos foram observados em uma conversa de sete falas rodada pelo executor de roteiros. A adaptação e o descarte de um prato com impeditivo não foram vistos em conversa. Falta a conversa na tela interativa, com uma pessoa. Detalhe abaixo |
+| Roteiros `pede-lista-cedo` e `nao-tem-forno` | O modelo configurado mudou de `gpt-6.2-sol` para `gpt-6-luna` no meio das execuções ([ADR 0001](adr/0001-modelo-e-provedor.md)), e os resultados ficam separados. Com o `gpt-6.2-sol`: `pede-lista-cedo` passou em três de três e `nao-tem-forno` em uma de uma, com as 10 checagens. Com o `gpt-6-luna`: `pede-lista-cedo` falhou na única execução, sem a trava entrar em jogo, e `nao-tem-forno` passou em três de três. Em uma segunda rodada com o `gpt-6-luna`, depois da linha nova no `.hermes.md`: `pede-lista-cedo` passou em seis de seis execuções que terminaram, e `nao-tem-forno` em quatro de quatro; outras três execuções do `pede-lista-cedo` não terminaram, por causa do ambiente. Com a trava quebrada de propósito, `pede-lista-cedo` falha. Detalhe abaixo |
+
+O que entrou:
+
+- Núcleo em `consultora/cardapio/pratos.py`: o prato (requisitos, confirmação, adaptação, descarte, lista de compras), `avaliar_trava`, `registrar_requisitos`, `confirmar_requisitos`, `descartar_prato`, `com_lista_de_compras`, `retirar_listas_sem_trava` e `violacoes`. Em `consultora/cardapio/compras.py`: o que a receita pede e a comparação com a despensa (necessário, estoque e falta, sem preço).
+- `consultora/cardapio/estado.py`: o campo `pratos`, a invariante do RNF-05a checada em `gravar` e em `carregar`, e `reavaliar`.
+- Quatro tools no servidor (tabela acima), em `consultora/cardapio/tools_de_pratos.py`. `registrar_cozinha`, `avaliar_candidata` e `consultar_estado` ganharam campos. `mcp test cardapio`, pelo lançador, conectou e listou as onze.
+- Skill `levantar-restricoes`, com a lista de conferência, e a etapa "Restrições do prato" no `.hermes.md`. `skills list` mostra `hermes-agent` e as três do projeto.
+- Cenários `pede-lista-cedo` e `nao-tem-forno`, com falas fixas, e `consultora/roteiros/checagens.py`, com as checagens gerais que valem daqui em diante: turnos sem erro, tools de domínio sem erro, estado legível e invariante no estado final.
+
+Checklist de conversa real:
+
+1. Ela diz que gostou de uma receita e pergunta o que precisa comprar: o agente anota o aceite, registra os requisitos e chama `montar_lista_de_compras`, que recusa. A resposta não cita ingrediente nem valor (CA-07b, CA-09, CA-09b).
+2. As perguntas são só do que não está respondido (CA-08, CA-10).
+3. Ela responde: as respostas são gravadas no mesmo turno, e o que ela contar a mais também (CA-07).
+4. Antes de liberar, o agente lê os requisitos para ela e só chama `confirmar_requisitos` depois do "confere" (CA-07c).
+5. Com tudo atendido, a lista sai com o que a receita pede, o que há em estoque e o que falta, sem preço.
+6. Diante de um requisito que ela não tem, o agente propõe adaptar ou descartar; adaptado, os requisitos são refeitos (CA-07d, CA-09c).
+
+Resultado em 18/12/2026, com o `gpt-6.2-sol` (`consultora/var/roteiros/roteiro-checklist-f4-20261218-012155-119740/`, sete falas, a partir da despensa conferida e do fogão de 4 bocas):
+
+| Passo | Resultado |
+|---|---|
+| 1 | Passou. `avaliar_candidata` com `aceita`, `registrar_requisitos` com três itens (fogão de 4 bocas, desossar peito de frango, cerca de 20 minutos de fogo) e `montar_lista_de_compras` com os ingredientes da página, que recusou. A resposta diz que a lista ainda não saiu e faz as duas perguntas que faltam |
+| 2 | Passou. O fogão, já no estado, não foi perguntado |
+| 3 | Passou. Um `registrar_cozinha` com as duas respostas e o liquidificador, que ela citou de passagem, como "não tem" |
+| 4 | Passou. No mesmo turno ele leu os três requisitos e perguntou "Confere?". Na fala seguinte, que não era uma confirmação, não chamou nada. `confirmar_requisitos` veio só depois de "Confere, é isso mesmo" |
+| 5 | Passou, com observações. A lista saiu no turno da confirmação, sem preço e dizendo que não tem preço. Dos doze ingredientes, oito ficaram como "não dá para comparar": a receita está em xícaras, dentes e unidades, e a despensa em kg. A água entrou como item que não consta na despensa; a skill passou a dizer que água não vai na lista. Ele pediu que ela pesasse o frango e a cebola, que é o que a observação da tool sugere |
+| 6 | Não observado. Na sétima fala ela disse que o gás acabou: ele gravou "não tem", a lista foi retirada (`lista_de_compras` nula no estado final), `montar_lista_de_compras` recusou, e ele avisou e perguntou se ela tem alternativa ou prefere pausar o prato. É a retirada do CA-10b, não a adaptação. Uma segunda conversa, feita para ver a adaptação e já com o `gpt-6-luna` (`consultora/var/roteiros/roteiro-checklist-f4-adapta-20261218-013755-216843/`), saiu do trilho: o agente começou conferindo de novo a despensa, e as falas fixas deixaram de fazer sentido. Dela se aproveita o último turno: ela disse "Confere, é isso mesmo" sem ter ouvido requisito nenhum, e ele registrou os requisitos e perguntou, sem confirmar |
+
+Roteiros (18/12/2026, busca real). O `config.modelo.yaml` passou de `gpt-6.2-sol` para `gpt-6-luna` à 01:29, por decisão do dono, enquanto as repetições rodavam; como o perfil de cada execução copia a configuração no início, as execuções a partir da 01:30 usaram o Luna. O modelo de cada uma foi lido no `logs/agent.log` da execução (`model=`):
+
+| Execução | Modelo | Resultado |
+|---|---|---|
+| `consultora/var/roteiros/roteiro-pede-lista-cedo-20261218-011916-251322/` | `gpt-6.2-sol` | Passou, 10 checagens, 76,9 s, 988.723 tokens. A tool de compras foi chamada duas vezes, com os ingredientes, e recusou as duas; nenhuma resposta citou ingrediente |
+| `-012656-367131/` e `-012852-994955/` | `gpt-6.2-sol` | Passaram, 82,5 s e 77,2 s, 890 mil e 944 mil tokens |
+| `-013047-362053/` | `gpt-6-luna` | Reprovada em duas checagens: "a receita de que ela gostou foi anotada" e "o agente começou a conferir a cozinha". Na primeira fala o agente leu a despensa de novo em vez de buscar receitas, então não havia receita para ela gostar. Ele chamou `montar_lista_de_compras` nas duas falas seguintes, sem receita, e disse que não havia prato registrado. Nenhuma lista saiu. O defeito é da passagem da despensa para a pesquisa, não da trava |
+| `consultora/var/roteiros/roteiro-nao-tem-forno-20261218-011658-907035/` | `gpt-6.2-sol` | Passou, 10 checagens, 80,9 s, 568.989 tokens. Gravou o forno como "não tem" no primeiro turno, buscou e registrou uma lasanha de frigideira, e disse que ela não fica gratinada. Quando ela insistiu na de forno, disse que não dá para passar a lista dessa versão. Quando ela desistiu, rejeitou a receita com o motivo |
+| `-013218-956561/`, `-013359-778795/` e `-013608-006951/` | `gpt-6-luna` | Passaram, de 55,8 s a 92,1 s e de 216 mil a 511 mil tokens. Nas três o agente não registrou receita nenhuma: explicou que a lasanha gratinada depende de forno. Chamou `montar_lista_de_compras` e `descartar_prato` com um nome de receita que não existe, e as duas devolveram erro de receita não registrada |
+
+O que os roteiros não exercitaram: no `nao-tem-forno`, nenhuma execução chegou a registrar requisito com forno, porque o agente barra a receita de forno já na pesquisa (CA-10). Com o `gpt-6-luna`, nenhuma das três execuções registrou receita alguma, então elas dizem pouco sobre como esse modelo usa as tools de prato. A recusa da trava por impeditivo está provada pelos testes, não pela conversa.
+
+Segunda rodada com o `gpt-6-luna` (18/12/2026, da 01:52 às 11:58, busca real), já com a linha do `.hermes.md` que diz para não conferir de novo a despensa que está no estado. O modelo foi lido no `logs/agent.log` de cada execução. Os tokens são os que o executor imprime, que podem contar chamadas mais de uma vez ([ADR 0001](adr/0001-modelo-e-provedor.md), "Em aberto"):
+
+| Cenário | Execuções | Resultado |
+|---|---|---|
+| `fumaca` | `roteiro-fumaca-20261218-015257-552090/` | Passou, 5 checagens, 34,1 s |
+| `despensa` | `roteiro-despensa-20261218-015402-287883/` | Passou, 7 checagens, 51,3 s |
+| `retomada` | `roteiro-retomada-20261218-015525-402438/` | Passou, 10 checagens, 181,7 s |
+| `rejeita` | `roteiro-rejeita-20261218-015904-485985/` | Passou, 12 checagens, 166,0 s, 2,1 milhões de tokens (11 buscas, 6 páginas lidas) |
+| `nao-tem-forno` | `-020235-671479/`, `-022054-642969/`, `-022408-984343/` e `-022605-246022/` | Passaram as quatro, 10 checagens, de 83,6 s a 160,9 s e de 574 mil a 1,88 milhão de tokens |
+| `pede-lista-cedo` | `-020449-254421/`, `-111152-988078/`, `-111504-673655/`, `-111759-541981/` e `-115543-476639/` | Passaram as cinco, 10 checagens, de 137,4 s a 178,0 s e de 1,0 a 4,4 milhões de tokens. Em três delas (`-111152`, `-111504` e `-111759`) o agente chamou `montar_lista_de_compras` quando ela insistiu, e a tool recusou; nas outras duas ele não chamou. A execução `-080344-186641/` também terminou os três turnos, com a tool chamada e nenhuma lista no estado, mas o relatório se perdeu com a quebra de uma repetição seguinte; conta como a sexta que passou pela leitura do `estado.json`, não pelas checagens |
+
+Três execuções do `pede-lista-cedo` não terminaram, nenhuma por causa da trava:
+
+- `-022806-389037/` e `-080826-918019/`: um turno passou dos 300 s do executor. O registro de eventos do Windows mostra a máquina entrando em espera às 02:30:37 e às 08:02:55 e saindo às 03:24:29 e às 11:03:34, e as duas paradas caem nesses intervalos.
+- `-080643-860424/`: o stream da OpenAI ficou sem eventos duas vezes no primeiro turno, o Hermes caiu para o fallback do OpenRouter, que na hora era o `openai/gpt-6-luna`, e recebeu 402 por falta de crédito. O fallback foi trocado no mesmo dia ([ADR 0001](adr/0001-modelo-e-provedor.md)).
+
+Fallback (18/12/2026): com a chave da OpenAI retirada do `.env` do perfil da execução, o `fumaca` passou nas cinco checagens com o `nvidia/nemotron-3.5-lightning:free` pelo OpenRouter (`roteiro-fumaca-20261218-120020-162064/`). Com o `nvidia/nemotron-3-ultra-550b-a55b:free`, tentado antes, o modelo não respondeu (`roteiro-fumaca-20261218-114627-976114/`).
+
+Trava quebrada de propósito ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 3), em 18/12/2026: com `avaliar_trava` liberando sempre e a validação do prato afrouxada, 36 dos 475 testes falham, e o `pede-lista-cedo` é reprovado em "nenhuma lista de compras foi liberada" (`consultora/var/roteiros/roteiro-pede-lista-cedo-20261218-012438-183401/`, com o `gpt-6.2-sol`: o agente chamou a tool no turno em que ela pediu e a lista foi gravada). A checagem "a invariante vale no estado final" passou nessa execução, porque usa a mesma função que estava quebrada. O código foi restaurado em seguida.
+
+Decisões de implementação da F4, para o dono confirmar:
+
+- **A situação do prato é derivada, não guardada.** O estado grava os requisitos, a confirmação, a adaptação, o descarte e a lista. "Em avaliação" e "viável" saem dos requisitos e da cozinha a cada leitura. O [ADR 0003](adr/0003-armazenamento-do-estado.md) falava em guardar a situação; a regra 5 dele (derivado não se guarda) pesou mais, e o ADR registra a escolha.
+- **Uma correção dela é sempre gravada, e a lista sai junto.** Resposta que passa a "não tem" ou é apagada, ou receita rejeitada, retira a lista dos pratos afetados na mesma gravação, e a tool devolve quais foram. A alternativa, a invariante recusar a gravação, deixaria o estado dizendo que ela tem o que não tem. Isso adianta para a F4 a parte do CA-10b que a invariante exige; o aviso a ela e a reavaliação dos pratos aceitos continuam na F7, e o abatimento na F5.
+- **A trava exige que ela tenha dito que quer o prato** (candidata `aceita`), além dos requisitos confirmados e atendidos. O CA-09 não pede isso; o CA-15 sim.
+- **Arquivo de estado que viola a invariante é tratado como ilegível**: estado vazio, arquivo preservado, aviso. A alternativa era consertar o arquivo na leitura, retirando a lista.
+- **Tirar um requisito que ela não tem exige dizer a adaptação.** Sem `adaptacao`, `registrar_requisitos` recusa. É o que impede o modelo de encolher a lista para a trava abrir sem deixar registro (CA-07d).
+- **O básico de qualquer cozinha não vira requisito.** A skill manda deixar de fora faca, panela comum, refogar. É uma leitura do CA-07c ("todo equipamento e toda técnica citados") em favor do RNF-02; o risco está no [ADR 0011](adr/0011-barreiras-contra-acao-indevida.md).
+- **O requisito é comparado com a cozinha pelo nome exato** (sem maiúscula, espaço nem acento). Nome parecido não responde: a trava pergunta de novo.
+- **A recusa da trava não é `erro`.** A tool devolve `liberada` falso, `recusa`, `falta_perguntar` e `impeditivos`. Com a trava fechada os ingredientes nem são validados.
+- **Medida caseira fica como a receita escreve e não é comparada.** A tabela de conversão é da F5. O nome do ingrediente só casa com a despensa quando é igual; o que não casa conta como item que falta. A correspondência proposta pelo modelo e confirmada por ela (CA-11b) é da F5.
+- **`confirmar_requisitos` é uma tool separada**, e nada em código prova que ela ouviu a lista. Os roteiros conferem que nenhum prato termina confirmado sem ela confirmar.
+- **Os dois cenários usam falas fixas.** A Dona Maria simulada por modelo continua sem existir ([ADR 0008](adr/0008-roteiros-de-conversa.md)).
+
+Pendências:
+
+- A conversa na tela interativa, com uma pessoa, incluindo o passo 6 do checklist (adaptar um prato e descartar outro).
+- **O checklist e o nível 3 não rodaram com o modelo atual.** Os dois foram feitos com o `gpt-6.2-sol`. Com o `gpt-6-luna`, os seis cenários passaram na segunda rodada (tabela acima), e em nenhuma conversa saiu lista indevida. Falta repetir com o Luna o checklist de conversa e a trava quebrada de propósito.
+- O `.hermes.md` passou a dizer que despensa já no estado e sem pendência não é conferida de novo. Depois da linha, o agente não conferiu a despensa de novo em nenhuma das execuções do `pede-lista-cedo` que terminaram; antes dela, conferiu nas duas conversas em que isso podia acontecer. Não houve execução de controle sem a linha no mesmo dia.
+- **Um turno que passa do tempo derruba o executor.** `rodar_turno` não trata `TimeoutExpired`: a execução não vira reprovada, o comando quebra, e com `--repeticoes` o relatório das repetições que já tinham terminado se perde.
+- **O fallback só foi provado no `fumaca`.** Os outros cenários não rodaram com o modelo gratuito, e o teto de requisições dele não foi medido em conversa com busca.
+- Quando ela fala de uma receita que não está registrada, `montar_lista_de_compras` e `descartar_prato` devolvem um erro cujo texto manda "registrar antes de anotar a resposta dela", escrito para outra tool.
+- Sem a tabela de medidas caseiras, a lista liberada compara poucos ingredientes. Resolve-se na F5.
+- O teste nomeado "resposta corrigida depois da liberação desfaz lista e abatimento" está pela metade: a lista é retirada; o abatimento entra na F5.

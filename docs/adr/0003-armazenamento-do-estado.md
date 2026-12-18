@@ -87,7 +87,19 @@ Fatia 3 (17/12/2026): as candidatas estão no estado (`Estado.candidatas`, model
 - A mesma página é reconhecida sem protocolo, `www.`, barra final, âncora e parâmetros de rastreio. Registrar de novo atualiza nome e rendimento e mantém a situação.
 - Um arquivo de estado das fatias 0 a 2 continua legível: o campo novo tem padrão vazio, e a versão do schema segue em 1.
 
-Ainda não existe: a função da invariante e a regra 1 completa (fatia 4), os demais grupos da tabela (fatias 4 a 6).
+Fatia 4 (18/12/2026): os pratos estão no estado (`Estado.pratos`, modelos em `consultora/cardapio/pratos.py` e `consultora/cardapio/compras.py`, testes em `consultora/tests/test_pratos.py`, `test_compras.py` e `test_estado.py`), e a invariante do RNF-05a passou a valer em toda gravação e em toda leitura. O que a fatia definiu, dentro dessa decisão:
+
+- O prato é ligado à candidata pela URL e guarda: os requisitos da versão atual (grupo e item), se ela os confirmou, a adaptação combinada com ela, o motivo do descarte e a lista de compras. A lista é o que um lote da receita pede (ingrediente, quantidade e unidade) e fica nula enquanto a trava não abre.
+- **A situação do prato não é guardada.** A tabela do Contexto fala em guardar "a situação (em avaliação, viável, descartado, aceito)". Só o descarte é gravado, porque é uma decisão dela. "Em avaliação" e "viável" saem dos requisitos e da cozinha a cada leitura, pela regra 5: se fossem gravados, uma resposta corrigida deixaria o prato com a situação antiga. "Aceito" entra na fatia 5, com os ingredientes.
+- **Uma função só decide a liberação.** `avaliar_trava` (em `pratos.py`) é chamada pela tool de compras e pela invariante. A invariante é `violacoes(estado)`, em `estado.py`, e devolve o texto de cada violação.
+- **Regra 1 completa.** `gravar` checa a invariante antes de abrir o arquivo temporário: com violação, levanta `InvarianteViolada` e o arquivo em disco fica como estava (`test_gravacao_que_violaria_a_invariante_deixa_o_arquivo_como_estava`).
+- **Arquivo que viola a invariante é ilegível**, pela regra 3: vira estado vazio, com o arquivo preservado e o aviso (`test_arquivo_que_viola_a_invariante_e_ilegivel`). É o que faz a regra sobreviver a um arquivo mexido por fora das tools.
+- O schema recusa prato com requisitos confirmados e sem requisitos, e lista de compras em prato descartado ou sem confirmação.
+- **Uma correção dela é sempre gravada.** Quando uma resposta passa a "não tem" ou é apagada, ou quando ela rejeita a receita, `reavaliar` retira a lista dos pratos que deixaram de cumprir a trava, no mesmo estado novo, antes de gravar (`registrar_cozinha` e `avaliar_candidata`). A tool devolve os pratos que perderam a lista, para o agente avisar. Sem isso a invariante recusaria gravar a correção, e o estado ficaria dizendo que ela tem o que não tem.
+- O que há em estoque e o que falta de cada ingrediente são derivados da despensa na hora de mostrar (regra 5).
+- Um arquivo de estado das fatias 0 a 3 continua legível: o campo novo tem padrão vazio, e a versão do schema segue em 1.
+
+Ainda não existe: o abatimento do orçamento, o estoque comprometido entre pratos e os demais grupos da tabela (fatias 5 e 6).
 
 ## Em aberto
 

@@ -72,11 +72,13 @@ Situação em 16/12/2026, com a fatia 0 em andamento:
 | Nível | Situação |
 |---|---|
 | 1 | 43 testes passando, sem rede e sem modelo (`uv run --project . pytest`, a partir de `consultora/`). Cobrem o estado, o servidor e o próprio executor de roteiros. Nenhuma tool de conta existe ainda. |
-| 2 | O executor existe e roda. O cenário `fumaca` passou em 17/12/2026, com `gpt-6.2-sol` ([ADR 0008](0008-roteiros-de-conversa.md)). O cenário `despensa` passou em 17/12/2026, em uma execução. Os cinco cenários do RNF-09b não existem; entram nas fatias 4, 5 e 7. A Dona Maria simulada ainda não existe. |
+| 2 | O executor existe e roda. O cenário `fumaca` passou em 17/12/2026, com o modelo em uso na data ([ADR 0008](0008-roteiros-de-conversa.md)). O cenário `despensa` passou em 17/12/2026, em uma execução. Os cinco cenários do RNF-09b não existem; entram nas fatias 4, 5 e 7. A Dona Maria simulada ainda não existe. |
 | 3 | Não aplicável antes da fatia 4. |
 | 4 | O checklist da fatia 1 passou nos seis passos em 17/12/2026, conduzido por script e lido por quem desenvolve ([plano](../plano-de-implementacao.md), "Situação da F1"). Nenhuma conversa foi feita por uma pessoa na tela interativa, então o que este nível diz cobrir a mais (a tool `clarify`, a tela) continua sem prova. |
 
 Fatia 2 (17/12/2026): nível 1 com 244 testes passando. Nível 2: o cenário `retomada` passou em uma execução, dez checagens ([ADR 0008](0008-roteiros-de-conversa.md)). Nível 4: os quatro passos do checklist da fatia foram observados nas respostas dessa mesma execução, por quem desenvolve; continua sem conversa feita por uma pessoa na tela interativa ([plano](../plano-de-implementacao.md), "Situação da F2").
+
+Fatia 4 (18/12/2026): nível 1 com 475 testes passando, entre eles os testes nomeados do RNF-09 para a trava. Nível 2, com o modelo trocado no meio das execuções ([ADR 0001](0001-modelo-e-provedor.md)): com o `gpt-6.2-sol`, `pede-lista-cedo` passou em três de três e `nao-tem-forno` em uma de uma; com o `gpt-6-luna`, `pede-lista-cedo` falhou na única execução, por uma falha anterior à trava, e `nao-tem-forno` passou em três de três ([ADR 0008](0008-roteiros-de-conversa.md)). A proposta de que os dois cenários da trava passem em todas as execuções ainda não foi medida com o modelo atual em número que permita concluir. Nível 3, pela primeira vez: com a trava quebrada, 36 testes e o `pede-lista-cedo` falham. Nível 4: quatro dos seis passos do checklist vistos em conversa rodada por script, com o `gpt-6.2-sol`; a adaptação de um prato não foi vista, e não houve conversa com uma pessoa na tela ([plano](../plano-de-implementacao.md), "Situação da F4").
 
 Primeira medição de custo e latência, de dois turnos sem tool, no [ADR 0001](0001-modelo-e-provedor.md).
 
