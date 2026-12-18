@@ -6,7 +6,9 @@ Regras que este módulo garante:
 - dinheiro trafega como texto decimal, nunca como ponto flutuante (RNF-01b);
 - toda alteração produz um estado novo; a gravação é atômica;
 - a invariante do RNF-05a é checada em toda gravação e em toda leitura: um estado
-  que a viola não vai para o disco, e um arquivo que a viola é ilegível.
+  que a viola não vai para o disco, e um arquivo que a viola é ilegível;
+- saldo do orçamento e estoque disponível não são guardados: saem do cardápio e
+  das compras a cada leitura (regra 5 do ADR 0003).
 """
 
 from __future__ import annotations
@@ -20,15 +22,16 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from cardapio import orcamento
 from cardapio.cozinha import Cozinha, Grupo, Resposta
 from cardapio.decimais import Dec
 from cardapio.despensa import Despensa
 from cardapio.erros import ErroDeDominio
 from cardapio.pratos import Prato, retirar_listas_sem_trava
 from cardapio.pratos import violacoes as violacoes_dos_pratos
-from cardapio.receitas import Candidata
+from cardapio.receitas import Candidata, chave_da_url
 
 VERSAO_SCHEMA = 1
 ORCAMENTO_INICIAL = Decimal("80.00")
@@ -50,6 +53,26 @@ class Estado(BaseModel):
     candidatas: tuple[Candidata, ...] = ()
     # O que cada receita exige da cozinha, e a lista de compras quando a trava abre (CA-07b, CA-09).
     pratos: tuple[Prato, ...] = ()
+    # Endereço das receitas que ela pôs no cardápio, na ordem em que entraram (CA-13, CA-15).
+    # É dessa ordem e das compras de cada prato que saem o saldo e o estoque.
+    cardapio: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _sem_prato_repetido(self) -> Estado:
+        chaves = [chave_da_url(url) for url in self.cardapio]
+        if len(set(chaves)) != len(chaves):
+            raise ValueError("prato repetido no cardápio")
+        return self
+
+    @property
+    def quadro(self) -> orcamento.Quadro:
+        """O que as contas de orçamento e estoque leem do estado."""
+        return orcamento.Quadro(
+            self.pratos, self.candidatas, self.cozinha, self.despensa, self.cardapio, self.orcamento_inicial,
+        )
+
+    def com_cardapio(self, cardapio: tuple[str, ...]) -> Estado:
+        return self.model_copy(update={"cardapio": cardapio})
 
     def com_despensa(self, despensa: Despensa) -> Estado:
         return self.model_copy(update={"despensa": despensa})
@@ -68,24 +91,49 @@ class Estado(BaseModel):
 
 
 class InvarianteViolada(ErroDeDominio):
-    """O estado tem prato com lista de compras e requisito que não está atendido (RNF-05a)."""
+    """O estado tem prato com lista de compras ou valor abatido e requisito que não está atendido (RNF-05a)."""
 
 
 def violacoes(estado: Estado) -> tuple[str, ...]:
-    """A invariante do RNF-05a sobre o estado inteiro. Vazio quer dizer que ela vale."""
-    return violacoes_dos_pratos(estado.pratos, estado.candidatas, estado.cozinha)
+    """A invariante do RNF-05a sobre o estado inteiro. Vazio quer dizer que ela vale.
+
+    Duas partes: nenhuma lista de compras com a trava fechada, e nenhum prato no
+    cardápio (com valor abatido do orçamento) sem a trava, sem a conta fechada ou
+    acima do saldo.
+    """
+    return violacoes_dos_pratos(estado.pratos, estado.candidatas, estado.cozinha) + orcamento.violacoes(estado.quadro)
 
 
 def reavaliar(estado: Estado) -> tuple[Estado, tuple[str, ...]]:
-    """Retira a lista de compras dos pratos que deixaram de cumprir a trava (CA-10b).
+    """Desfaz o que uma correção dela tornou inválido (CA-10b, CA-22).
 
-    Devolve o estado e o nome dos pratos que perderam a lista, para o agente avisar a ela.
+    Retira a lista de compras dos pratos que deixaram de cumprir a trava e tira do
+    cardápio os que deixaram de fechar; o valor volta ao orçamento e o estoque fica
+    livre, porque os dois são derivados. Devolve o estado e o nome dos pratos que
+    perderam a lista. Quem saiu do cardápio sai de `orcamento.fora_do_cardapio`.
     """
     pratos, afetados = retirar_listas_sem_trava(estado.pratos, estado.candidatas, estado.cozinha)
-    if not afetados:
-        return estado, ()
+    com_pratos = estado.com_pratos(pratos) if afetados else estado
+    cardapio = orcamento.reavaliar(com_pratos.quadro)
+    novo = com_pratos if cardapio == com_pratos.cardapio else com_pratos.com_cardapio(cardapio)
     nomes = {c.url: c.nome for c in estado.candidatas}
-    return estado.com_pratos(pratos), tuple(nomes.get(p.url, p.url) for p in afetados)
+    return novo, tuple(nomes.get(p.url, p.url) for p in afetados)
+
+
+@dataclass(frozen=True)
+class Gravacao:
+    """O estado que foi para o disco e o que a reavaliação desfez, para o agente avisar a ela."""
+
+    estado: Estado
+    listas_retiradas: tuple[str, ...] = ()
+    fora_do_cardapio: tuple[str, ...] = ()
+
+
+def gravar_reavaliando(caminho: Path, antes: Estado, novo: Estado) -> Gravacao:
+    """Reavalia, grava e diz o que saiu: a forma de gravar qualquer alteração que mexa em prato, cozinha ou despensa."""
+    reavaliado, retiradas = reavaliar(novo)
+    gravar(caminho, reavaliado)
+    return Gravacao(reavaliado, retiradas, orcamento.fora_do_cardapio(antes.quadro, reavaliado.quadro))
 
 
 @dataclass(frozen=True)

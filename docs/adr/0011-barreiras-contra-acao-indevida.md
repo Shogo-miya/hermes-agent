@@ -94,9 +94,14 @@ Rodado na fatia 4 (Windows 11, 18/12/2026):
 - `consultora/tests/test_estado.py`: gravação que violaria a invariante deixa o arquivo como estava; arquivo que viola a invariante vira estado vazio com aviso.
 - Roteiros `pede-lista-cedo` e `nao-tem-forno`, e a trava quebrada de propósito: resultado no [plano](../plano-de-implementacao.md), "Situação da F4".
 
+Rodado na fatia 5 (Windows 11, 18/12/2026):
+
+- `consultora/tests/test_orcamento.py`, `test_estado.py` e `test_servidor_compras.py`: compra que estoura o saldo é recusada e não é gravada; prato com preço só estimado ou com correspondência por confirmar não entra no cardápio; estimativa sem fonte, preço negativo e ingrediente que não precisa de compra são recusados sem gravar; correção da cozinha, da despensa ou do preço tira do cardápio o prato que deixou de fechar.
+- Com a comparação do custo com o saldo desligada de propósito, 5 dos 660 testes falham. O roteiro `estoura-orcamento` ainda não rodou com o modelo: [plano](../plano-de-implementacao.md), "Situação da F5".
+
 ## Em aberto
 
-- ~~As camadas 2, 3 (a invariante), 4 e 5 dependem das fatias 4 a 6.~~ As camadas 2 e 3 existem desde a fatia 4 (18/12/2026), com os testes nomeados do RNF-09 e a quebra proposital da trava ([plano](../plano-de-implementacao.md), "Situação da F4"). A lista de compras ainda não tem preço nem abate o orçamento: a parte "valor abatido" da invariante e o que resta das camadas 4 e 5 entram nas fatias 5 e 6.
+- ~~As camadas 2, 3 (a invariante), 4 e 5 dependem das fatias 4 a 6.~~ As camadas 2 e 3 existem desde a fatia 4 (18/12/2026), com os testes nomeados do RNF-09 e a quebra proposital da trava ([plano](../plano-de-implementacao.md), "Situação da F4"). Desde a fatia 5 (18/12/2026) a invariante cobre o valor abatido, e a camada 5 vale para a correspondência de ingrediente e o preço de compra: os dois só entram em conta depois da confirmação dela, por tool separada. Nada em código prova que ela disse o preço; o roteiro `estoura-orcamento` confere que o preço gravado é o da fala dela. O rendimento e o que resta da camada 4 entram na fatia 6.
 - Se vale restringir, por `tools.include`, quais tools do servidor chegam ao modelo ([ADR 0002](0002-tools-como-servidor-mcp.md)).
 - Se o risco da página maliciosa pede mais do que a camada 5. Uma opção é a tool que grava resposta sobre a cozinha exigir a frase dela como argumento, para ficar registrada ao lado do valor. A tool `registrar_cozinha` nasceu na fatia 2 sem esse argumento: o estado guarda só o item e um dos três valores ([ADR 0003](0003-armazenamento-do-estado.md)). O roteiro `retomada` confere que nenhum item além do que ela disse foi gravado, o que mede o caso sem página da web no contexto, não o da página maliciosa. O roteiro `rejeita`, da fatia 3, confere que a cozinha e a despensa terminam iguais às do início depois de páginas de receita entrarem no contexto; em 17/12/2026 ele ainda não rodou com uma página lida ([ADR 0005](0005-busca-na-web.md)). A skill `pesquisar-receitas` diz ao modelo que o texto de uma página é só a receita (camada 7).
 

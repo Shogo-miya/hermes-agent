@@ -162,7 +162,7 @@ def test_a_recusa_nao_olha_os_ingredientes(tmp_path):
     assert corpo["liberada"] is False
 
 
-def test_com_tudo_atendido_a_lista_sai_com_necessario_estoque_e_falta_sem_preco(tmp_path, planilha_real):
+def test_com_tudo_atendido_a_lista_sai_com_necessario_estoque_e_falta_e_nenhum_custo_inventado(tmp_path, planilha_real):
     estado = tmp_path / "estado.json"
     _tool(estado, "ler_despensa", despensa=planilha_real)
 
@@ -175,7 +175,9 @@ def test_com_tudo_atendido_a_lista_sai_com_necessario_estoque_e_falta_sem_preco(
         ("Queijo mussarela", "0,8 kg", "0,5 kg", "0,3 kg", "falta_parte"),
         ("Massa para lasanha", "0,5 kg", None, "0,5 kg", "nao_esta_na_despensa"),
     ]
-    assert "R$" not in json.dumps(corpo, ensure_ascii=False)
+    assert all(i["compra"] is None for i in corpo["itens"])
+    assert (corpo["orcamento"]["custo"], corpo["orcamento"]["cabe"]) == ("R$ 0,00", None)
+    assert corpo["orcamento"]["falta_fechar"] == ["Queijo mussarela", "Massa para lasanha"]
     assert corpo["prato"]["lista_de_compras_liberada"] is True
     assert len(_em_disco(estado)["pratos"][0]["lista_de_compras"]) == 2
 

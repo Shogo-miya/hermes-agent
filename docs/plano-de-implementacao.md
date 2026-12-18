@@ -36,7 +36,7 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | F2 | Estado da cozinha e retomada | CA-07, 10c, 23c (parcial); RNF-05 | Quatro grupos com três valores, gravar, consultar e corrigir resposta, retomada no início da sessão | `retomada`: ela informa a cozinha, sessão nova, estado preservado e consultado | Em andamento |
 | F3 | Pesquisa de receitas | CA-04, 05, 06, 10 (filtro); RNF-03 | Busca na web, candidata registrada com URL e rendimento, aceite e rejeição com motivo, sem falar de compras; skill `pesquisar-receitas` | `rejeita`: a candidata rejeitada fica no estado com o motivo; toda candidata tem URL | Em andamento |
 | F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | Em andamento |
-| F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | A fazer |
+| F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | Em andamento |
 | F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | A fazer |
 | F7 | Ida e volta, resumo e entrega | CA-10b, 22, 23, 23b, 23c (zerar), 25, 26; RNF-09b, 10 | Reavaliação dos pratos após correção, retirada de prato aceito, resumo e arquivo final escritos pela tool, começar do zero com confirmação; skill `resumir-cardapio`; README da consultora; demo | `muda-de-ideia` e `corrige-cozinha`; rodada completa dos cinco cenários do RNF-09b | A fazer |
 
@@ -52,7 +52,7 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 
 | Tool | Fatia | Entrada | Saída |
 |---|---|---|---|
-| `consultar_estado` | F0 | nenhuma | `estado` (o JSON inteiro), `situacao_dos_pratos` (F4: cada prato com a situação derivada, o que falta perguntar e o que impede) e `aviso` (texto quando o arquivo estava ilegível, senão nulo) |
+| `consultar_estado` | F0 | nenhuma | `estado` (o JSON inteiro), `situacao_dos_pratos` (F4: cada prato com a situação derivada, o que falta perguntar e o que impede; F5: `aceito` e `no_cardapio`), `cardapio`, `orcamento` (inicial, gasto por prato com a conta, saldo) e `estoque` (comprometido, comprado e disponível), os três desde a F5, e `aviso` (texto quando o arquivo estava ilegível, senão nulo) |
 | `ler_despensa` | F1 | `caminho` (opcional, completo), `substituir` (padrão falso) | `itens` (estoque, preço pago, quantidade comprada, custo unitário e a `conta`), `pendencias` (com `como_resolver`), `origem`, `ja_estava_registrada`, `erro`, `aviso`. Lê o arquivo só na primeira vez; depois devolve a despensa guardada |
 | `informar_embalagem` | F1 | `ingrediente`; `tamanho` ("1 kg") ou `usa_por_unidade` | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
 | `corrigir_item_da_despensa` | F1 | `ingrediente`, `quantidade_em_estoque`, `quantidade_comprada`, `unidade`, `preco_pago` (textos, como ela disse) | `item` atualizado, `pendencias` que restam, `erro`, `aviso` |
@@ -62,7 +62,11 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | `registrar_requisitos` | F4 | `receita` (nome ou URL), `requisitos`: lista de `{grupo, item}`, sem resposta; `adaptacao` (opcional: como o prato passa a ser feito) | `prato` (situação derivada, `requisitos` com a resposta de cada um, `falta_perguntar`, `impeditivos`, `requisitos_confirmados`, `lista_de_compras_liberada`, `proximo_passo`), `erro`, `aviso`. Registrar de novo troca os requisitos, desfaz a confirmação e retira a lista. Tirar um requisito que ela não tem exige `adaptacao`. Recusa receita rejeitada |
 | `confirmar_requisitos` | F4 | `receita` | `prato`, `erro`, `aviso`. Recusa prato sem requisitos e prato descartado |
 | `descartar_prato` | F4 | `receita`, `motivo` (obrigatório) | `prato`, `erro`, `aviso`. Retira a lista de compras. Levantar os requisitos de novo retoma o prato |
-| `montar_lista_de_compras` | F4 | `receita`; `ingredientes` (opcional): lista de `{ingrediente, quantidade, unidade}`, com `kg`, `g`, `L`, `ml`, `un` ou a medida caseira como a receita escreve | `liberada`, `recusa` (o motivo, quando fechada), `falta_perguntar`, `impeditivos`, `itens` (por ingrediente: `necessario`, `item_da_despensa`, `em_estoque`, `falta`, `situacao`, `observacao`; vazio com a trava fechada), `prato`, `erro`, `aviso`. Sem preço. Com a trava fechada os ingredientes nem são lidos. Sem `ingredientes`, devolve a lista guardada |
+| `montar_lista_de_compras` | F4 | `receita`; `ingredientes` (opcional): lista de `{ingrediente, quantidade, unidade}`, com `kg`, `g`, `L`, `ml`, `un` ou a medida caseira como a receita escreve | `liberada`, `recusa` (o motivo, quando fechada), `falta_perguntar`, `impeditivos`, `itens` (por ingrediente: `necessario`, `item_da_despensa`, `em_estoque`, `falta`, `situacao`, `observacao`; vazio com a trava fechada), `prato`, `erro`, `aviso`. Com a trava fechada os ingredientes nem são lidos. Sem `ingredientes`, devolve a lista guardada. Desde a F5: a entrada aceita `item_da_despensa` (a correspondência proposta), cada item traz `necessario_na_base`, `conversao`, `correspondencia` e `compra` (embalagens, preço, `conta`, `sobra`), e a resposta traz `orcamento` (custo, saldo antes e depois, `cabe`, `passa_em`), `no_cardapio`, `proximo_passo`, `observacoes` e `fora_do_cardapio` |
+| `confirmar_correspondencia` | F5 | `receita`, `ingrediente` (como está na lista), `item_da_despensa` (opcional: sem ele o ingrediente vira item a comprar) | A resposta de `montar_lista_de_compras`, com a lista refeita. Só aceita nome que existe na despensa |
+| `estimar_compras` | F5 | `receita`; `compras`: lista de `{ingrediente, embalagem, preco, fonte}`. `embalagem` com unidade ("500 g"); `fonte` é o endereço da página, obrigatório | A resposta de `montar_lista_de_compras`. A estimativa não entra no custo nem abate o saldo, e não troca um preço que ela confirmou |
+| `confirmar_compras` | F5 | `receita`; `compras`: lista de `{ingrediente, embalagem, preco}`; só `ingrediente` confirma a estimativa como está | A resposta de `montar_lista_de_compras`. É o preço que vale na conta. Recusa ingrediente que não precisa de compra |
+| `incluir_no_cardapio` | F5 | `receita` | `incluido`, `recusa` (trava fechada, conta em aberto ou compra acima do saldo, com o valor em que passa), `prato`, `orcamento` (o inteiro), `cardapio`, `erro`, `aviso`. A recusa não é `erro` e não grava nada |
 
 Entrada inválida não vira exceção: a tool devolve o campo `erro` com a mensagem para o modelo repassar e não grava nada. O SDK do MCP troca a mensagem de uma exceção por um texto genérico (`Error executing tool <nome>`), que não serviria a ela (RNF-01d).
 
@@ -392,3 +396,43 @@ Pendências:
 - Quando ela fala de uma receita que não está registrada, `montar_lista_de_compras` e `descartar_prato` devolvem um erro cujo texto manda "registrar antes de anotar a resposta dela", escrito para outra tool.
 - Sem a tabela de medidas caseiras, a lista liberada compara poucos ingredientes. Resolve-se na F5.
 - O teste nomeado "resposta corrigida depois da liberação desfaz lista e abatimento" está pela metade: a lista é retirada; o abatimento entra na F5.
+
+## Situação da F5 (18/12/2026)
+
+| Prova | Situação |
+|---|---|
+| pytest do núcleo | Passa: 660 testes no total (eram 475), sem rede e sem modelo, em cerca de 20 s. Os da F5 foram escritos antes do código e falharam primeiro na coleta, por falta dos módulos. Entre eles, os três testes nomeados do RNF-09 que eram desta fatia: resposta corrigida para "não tem" depois da liberação desfaz a lista e o abatimento (`test_estado.py` e, pela camada MCP, `test_servidor_compras.py`), estouro de orçamento e estoque comprometido entre pratos (`test_orcamento.py`) |
+| Checklist de conversa real | Não rodou. Depende de conversa com o modelo e a busca reais; fica pendente |
+| Roteiro `estoura-orcamento` | O cenário e as checagens existem e são testados sem modelo (`test_roteiros_fatia_5.py`: a execução boa passa, e cada defeito que o cenário deve pegar reprova a checagem certa). A execução com o modelo real não rodou; fica pendente |
+
+O que entrou:
+
+- `consultora/cardapio/medidas.py`: a tabela fixa de medidas caseiras (CA-16c). Volume das medidas em litros, densidade por ingrediente, peso por peça (dente de alho, cebola, tomate, maço de salsinha) e quantidade pequena para "a gosto", pitada e fio. Toda conversão sai com a conta e marcada como aproximação; medida ou ingrediente sem entrada não é convertido.
+- `consultora/cardapio/compras.py`: o ingrediente da lista ganhou `item_da_despensa` e `correspondencia_confirmada`; a `Compra` de um ingrediente (embalagem, preço estimado com fonte, preço confirmado).
+- `consultora/cardapio/fechamento.py`: a conta de um prato, ingrediente a ingrediente (necessário, disponível, falta, embalagens inteiras, custo, sobra). `consultora/cardapio/orcamento.py`: o cardápio percorrido na ordem, saldo e estoque derivados, as regras para um prato entrar no cardápio e a reavaliação. `consultora/cardapio/relato.py`: o que as tools mostram, com os valores prontos e a conta de cada um.
+- `consultora/cardapio/estado.py`: o campo `cardapio` (as receitas na ordem em que entraram), a parte do cardápio na invariante e `gravar_reavaliando`, por onde passa toda gravação que mexe em prato, cozinha ou despensa.
+- Quatro tools novas (tabela acima), em `consultora/cardapio/tools_de_compras.py`. `montar_lista_de_compras`, `consultar_estado`, `registrar_cozinha`, `avaliar_candidata`, `registrar_requisitos`, `descartar_prato` e as três tools da despensa ganharam campos.
+- Skill `fechar-ingredientes`, a etapa "Ingredientes e orçamento" e duas regras de compras no `.hermes.md`; a skill `levantar-restricoes` passou a encaminhar para ela.
+- Cenário `estoura-orcamento`, com falas fixas: começa com um prato no cardápio e R$ 20,00 de saldo, e ela dita preços que somam R$ 32,00.
+
+Regra quebrada de propósito ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 3), em 18/12/2026, só no pytest: com a comparação do custo com o saldo desligada em `orcamento._exigir_que_feche`, 5 dos 660 testes falham (o estouro no núcleo, na invariante, na gravação e pela camada MCP). O código foi restaurado em seguida. A mesma quebra com o roteiro real não foi feita.
+
+Decisões de implementação da F5, para o dono confirmar:
+
+- **O cardápio é uma lista de receitas no estado, e é o único dado novo sobre o orçamento.** Saldo, gasto por prato, estoque comprometido, número de embalagens e sobra saem dos pratos e das compras a cada leitura, percorrendo o cardápio na ordem de entrada ([ADR 0003](adr/0003-armazenamento-do-estado.md), regra 5). Tirar um prato devolve o valor e os ingredientes sem estorno.
+- **Prato "aceito" é prato no cardápio, e a inclusão é uma tool separada** (`incluir_no_cardapio`), chamada quando ela pede. Confirmar o preço não abate o saldo. A alternativa era abater assim que a conta fecha; ficou de fora porque aceitar o prato é decisão dela.
+- **A tool recusa a inclusão que estoura o saldo**, e a invariante recusa gravar um cardápio que estoura. O CA-13 fala em o agente não recomendar; aqui a compra que não cabe nem entra. Para incluir, ela precisa mudar algo (preço, receita, outro prato).
+- **Só o preço confirmado é custo.** A estimativa fica guardada com a fonte, aparece como estimativa e alimenta uma prévia (`custo_com_estimativas`), mas não entra em `custo` nem deixa o prato entrar no cardápio. Estimativa sem fonte é recusada.
+- **A compra é por prato e por ingrediente.** O que sobra da embalagem de um prato do cardápio fica disponível para os seguintes; dois pratos não dividem uma compra antes de o primeiro estar no cardápio.
+- **Correspondência: nome igual passa direto; nome diferente espera por ela.** O modelo propõe o item em `item_da_despensa`; até `confirmar_correspondencia`, o ingrediente não entra em conta. Item proposto que não existe na despensa vira item a comprar, com aviso; na confirmação, nome que não existe é erro.
+- **A tabela de medidas é curta e conservadora.** Sem densidade para o ingrediente, a medida de volume não vira peso: a tool pede que o agente pergunte a quantidade a ela. Os valores da tabela são aproximações de uso comum e não vieram de uma fonte única.
+- **Uma correção dela é sempre gravada, e o cardápio se ajusta junto.** Cozinha, despensa, preço ou lista corrigidos: o prato que deixou de fechar sai do cardápio na mesma gravação, e a tool devolve o nome em `fora_do_cardapio`. Vale em cascata para os pratos seguintes, que são refeitos sem ele. Isso adianta para a F5 a parte do CA-10b e do CA-22 que a invariante exige; o aviso a ela e o roteiro `muda-de-ideia` continuam na F7.
+- **`relato.py` separa o que se mostra do que se calcula.** O arredondamento para centavos acontece só ali (RNF-01b).
+
+Pendências:
+
+- O checklist de conversa real e o roteiro `estoura-orcamento` com o modelo e a busca reais. Sem eles não se sabe como o agente usa as quatro tools novas, nem se a busca de preço traz embalagem e valor aproveitáveis.
+- `mcp test cardapio` e `skills list` pelo lançador não foram repetidos com as tools e a skill novas.
+- A tabela de medidas cobre poucos ingredientes. O que ficar como "não dá para comparar" nas conversas reais indica o que acrescentar.
+- O CMV da F6 vai usar a quantidade que o prato consome, não a embalagem inteira (CA-12b). A conta por ingrediente em `fechamento.py` já separa as duas, mas nenhum teste da F5 cobre o CMV.
+- Ingrediente que ela já tem em parte e de que falta comprar o resto: a conta compra só a falta, em embalagens inteiras. Não há teste com o custo unitário da despensa misturado ao preço novo; é assunto do CMV.

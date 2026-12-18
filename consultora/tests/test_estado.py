@@ -306,7 +306,11 @@ def test_prato_com_lista_liberada_volta_do_arquivo(tmp_path):
         "requisitos_confirmados": True,
         "adaptacao": None,
         "motivo_do_descarte": None,
-        "lista_de_compras": [{"ingrediente": "Queijo mussarela", "quantidade": "300", "unidade": "g"}],
+        "lista_de_compras": [{
+            "ingrediente": "Queijo mussarela", "quantidade": "300", "unidade": "g",
+            "item_da_despensa": None, "correspondencia_confirmada": False,
+        }],
+        "compras": [],
     }]
 
 
@@ -379,6 +383,133 @@ def test_arquivo_que_viola_a_invariante_e_ilegivel(tmp_path):
 def test_prato_fora_do_schema_torna_o_arquivo_ilegivel(tmp_path, prato):
     caminho = tmp_path / "estado.json"
     caminho.write_text(json.dumps({"versao_schema": 1, "candidatas": [LASANHA], "pratos": [prato]}), encoding="utf-8")
+
+    carga = carregar(caminho, agora=AGORA)
+
+    assert carga.aviso
+    assert carga.estado == Estado()
+
+
+# --- compras, cardápio e orçamento (fatia 5) ---------------------------------------------
+
+
+def _galinhada_no_cardapio():
+    from apoio_compras import galinhada_no_cardapio
+
+    return galinhada_no_cardapio()
+
+
+def test_estado_vazio_nao_tem_cardapio():
+    assert Estado().cardapio == ()
+
+
+def test_estado_da_fatia_4_sem_compras_nem_cardapio_continua_legivel(tmp_path):
+    caminho = tmp_path / "estado.json"
+    bruto = json.loads(_com_lista_liberada().model_dump_json())
+    del bruto["cardapio"]
+    for prato in bruto["pratos"]:
+        del prato["compras"]
+        prato["lista_de_compras"] = [{"ingrediente": "Queijo mussarela", "quantidade": "300", "unidade": "g"}]
+    caminho.write_text(json.dumps(bruto), encoding="utf-8")
+
+    carga = carregar(caminho)
+
+    assert carga.aviso is None
+    assert carga.estado == _com_lista_liberada()
+
+
+def test_compra_e_cardapio_voltam_do_arquivo_com_o_dinheiro_em_texto_decimal(tmp_path):
+    caminho = tmp_path / "estado.json"
+    estado = _galinhada_no_cardapio()
+
+    gravar(caminho, estado)
+
+    bruto = json.loads(caminho.read_text(encoding="utf-8"))
+    assert carregar(caminho).estado == estado
+    assert bruto["cardapio"] == ["https://receitas.example/galinhada"]
+    assert bruto["pratos"][0]["compras"] == [{
+        "ingrediente": "Linguiça calabresa",
+        "embalagem": "0.5",
+        "unidade_base": "kg",
+        "preco_estimado": None,
+        "fonte": None,
+        "preco_confirmado": "30.00",
+    }]
+
+
+def test_resposta_corrigida_para_nao_tem_depois_da_liberacao_desfaz_lista_e_abatimento(tmp_path):
+    """Teste nomeado do RNF-09, agora inteiro: a lista sai, o prato sai do cardápio e o valor volta ao orçamento."""
+    from cardapio import relato
+
+    caminho = tmp_path / "estado.json"
+    aceito = _galinhada_no_cardapio()
+    gravar(caminho, aceito)
+    assert relato.descrever_orcamento(aceito.quadro)["saldo"] == "R$ 20,00"
+    sem_fogao = aceito.com_resposta("utensilios", "fogão de 4 bocas", Resposta.NAO_TEM)
+
+    with pytest.raises(mod.InvarianteViolada):
+        gravar(caminho, sem_fogao)
+    reavaliado, retiradas = mod.reavaliar(sem_fogao)
+    gravar(caminho, reavaliado)
+
+    gravado = carregar(caminho).estado
+    assert retiradas == ("Galinhada",)
+    assert gravado.pratos[0].lista_de_compras is None
+    assert gravado.pratos[0].compras == ()
+    assert gravado.cardapio == ()
+    assert relato.descrever_orcamento(gravado.quadro)["saldo"] == "R$ 80,00"
+    assert relato.descrever_estoque(gravado.quadro) == []
+
+
+def test_gravacao_de_cardapio_que_estoura_o_orcamento_deixa_o_arquivo_como_estava(tmp_path):
+    """CA-13 na camada da invariante: nem um defeito em outra tool grava um cardápio que passa dos R$ 80,00."""
+    from apoio_compras import ESTROGONOFE, GALINHADA, estrogonofe_com_precos
+
+    caminho = tmp_path / "estado.json"
+    estado = estrogonofe_com_precos(_galinhada_no_cardapio())
+    gravar(caminho, estado)
+    antes = caminho.read_bytes()
+
+    with pytest.raises(mod.InvarianteViolada, match="orçamento"):
+        gravar(caminho, estado.com_cardapio((GALINHADA["url"], ESTROGONOFE["url"])))
+
+    assert caminho.read_bytes() == antes
+
+
+def test_arquivo_com_prato_no_cardapio_sem_a_trava_e_ilegivel(tmp_path):
+    """RNF-05a: valor abatido do orçamento com requisito que não está atendido não sobrevive à leitura."""
+    caminho = tmp_path / "estado.json"
+    bruto = json.loads(_galinhada_no_cardapio().model_dump_json())
+    bruto["cozinha"]["utensilios"]["fogão de 4 bocas"] = "nao_tem"
+    caminho.write_text(json.dumps(bruto), encoding="utf-8")
+
+    carga = carregar(caminho, agora=AGORA)
+
+    assert carga.estado == Estado()
+    assert carga.aviso
+
+
+@pytest.mark.parametrize(
+    "alterar",
+    [
+        lambda bruto: bruto["pratos"][0].update(lista_de_compras=None),
+        lambda bruto: bruto["pratos"][0]["compras"].append(dict(bruto["pratos"][0]["compras"][0])),
+        lambda bruto: bruto["pratos"][0]["compras"][0].update(ingrediente="Presunto"),
+        lambda bruto: bruto["pratos"][0]["compras"][0].update(preco_confirmado=30.0),
+        lambda bruto: bruto["pratos"][0]["compras"][0].update(preco_confirmado=None),
+        lambda bruto: bruto["pratos"][0]["compras"][0].update(embalagem="0"),
+        lambda bruto: bruto.update(cardapio=bruto["cardapio"] * 2),
+    ],
+    ids=[
+        "compra_sem_lista", "compra_repetida", "compra_de_ingrediente_fora_da_lista", "preco_em_ponto_flutuante",
+        "compra_sem_preco", "embalagem_zero", "prato_repetido_no_cardapio",
+    ],
+)
+def test_compra_ou_cardapio_fora_do_schema_torna_o_arquivo_ilegivel(tmp_path, alterar):
+    caminho = tmp_path / "estado.json"
+    bruto = json.loads(_galinhada_no_cardapio().model_dump_json())
+    alterar(bruto)
+    caminho.write_text(json.dumps(bruto), encoding="utf-8")
 
     carga = carregar(caminho, agora=AGORA)
 

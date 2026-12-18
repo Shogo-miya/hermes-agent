@@ -99,7 +99,16 @@ Fatia 4 (18/12/2026): os pratos estão no estado (`Estado.pratos`, modelos em `c
 - O que há em estoque e o que falta de cada ingrediente são derivados da despensa na hora de mostrar (regra 5).
 - Um arquivo de estado das fatias 0 a 3 continua legível: o campo novo tem padrão vazio, e a versão do schema segue em 1.
 
-Ainda não existe: o abatimento do orçamento, o estoque comprometido entre pratos e os demais grupos da tabela (fatias 5 e 6).
+Fatia 5 (18/12/2026): o orçamento e o estoque entre pratos existem (`consultora/cardapio/orcamento.py`, `fechamento.py` e `compras.py`; testes em `consultora/tests/test_orcamento.py`, `test_compras.py`, `test_estado.py` e `test_servidor_compras.py`). O que a fatia definiu, dentro dessa decisão:
+
+- O estado ganhou um campo, `cardapio`: o endereço das receitas aceitas, na ordem em que entraram. Cada ingrediente da lista guarda a correspondência com a despensa (o item proposto e se ela confirmou), e cada prato guarda as compras: embalagem, preço estimado com a fonte e preço confirmado por ela.
+- **Saldo, estoque disponível, número de embalagens e sobra não são guardados** (regra 5). Saem do cardápio percorrido na ordem. Por isso tirar um prato devolve o valor e os ingredientes, e os pratos seguintes são refeitos sem ele.
+- **"Aceito" é estar no cardápio**, e continua derivado: a situação do prato não tem campo.
+- **A invariante ganhou a parte do valor abatido.** Prato no cardápio com a trava fechada, com ingrediente sem correspondência, sem quantidade ou sem preço confirmado, ou com a compra acima do saldo, é violação: `gravar` recusa e `carregar` trata o arquivo como ilegível (`test_gravacao_de_cardapio_que_estoura_o_orcamento_deixa_o_arquivo_como_estava`).
+- **Uma correção dela continua sendo sempre gravada.** `gravar_reavaliando` retira a lista de quem perdeu a trava e tira do cardápio quem deixou de fechar, antes de gravar; a tool devolve os dois grupos. O teste nomeado do RNF-09 "resposta corrigida para 'não tem' depois da liberação" está completo: a lista sai, as compras saem e o saldo volta a R$ 80,00.
+- Um arquivo de estado das fatias 0 a 4 continua legível: os campos novos têm padrão vazio, e a versão do schema segue em 1.
+
+Ainda não existe: os grupos de CMV e preço da tabela (fatia 6).
 
 ## Em aberto
 
