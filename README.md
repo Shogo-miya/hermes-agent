@@ -14,8 +14,15 @@ Agente conversacional construído sobre o [Hermes Agent](README.hermes.md) para 
 | Avaliação com modelo real | 11 cenários de conversa com falas fixas e 4 com a Dona Maria simulada por modelo; na rodada de 19/12/2026, os 15 passaram |
 | Custo medido | US$ 0,002 a 0,026 por cenário; cerca de US$ 0,07 por prato do começo ao fim |
 | Código do Hermes | Não alterado (fork a partir do commit `3276cd5b`, de 16/12/2026) |
+| Demo em vídeo | <!-- A PREENCHER: trocar (#) pelo link do vídeo da demo --> [link a incluir](#); roteiro das cenas em [docs/demo.md](docs/demo.md), com 13 cenas e os critérios de aceite que cada uma mostra |
 
 > **Situação em 19/12/2026.** As oito fatias do [plano](docs/plano-de-implementacao.md) estão fechadas e os doze ADRs, aceitos. O que não foi rodado ou verificado está em [Limites conhecidos](#limites-conhecidos) e não é apresentado como pronto.
+
+**Para quem avalia.** No Windows, rode `.\setup-consultora.ps1`, preencha `OPENAI_API_KEY` e `TAVILY_API_KEY` em `hermes_home\.env` e abra a conversa com `.\consultora.ps1`; Linux, macOS e os detalhes estão em [Como rodar](#como-rodar).
+- Testes das tools (sem chave e sem rede): comandos em [Testes e roteiros](#testes-e-roteiros); o que cobrem, em [Avaliação](#como-o-agente-foi-avaliado).
+- Roteiros de conversa: tabela de cenários na mesma seção.
+- Resultados da rodada final: [docs/evidencias/](docs/evidencias/).
+- Demo em vídeo: <!-- A PREENCHER: mesmo link da tabela --> [link a incluir](#) (ver a linha "Demo em vídeo" na tabela acima).
 
 **Neste README:** [Arquitetura](#arquitetura) · [Como cada parte do desafio é atendida](#como-cada-parte-do-desafio-é-atendida) · [Decisões de arquitetura](#decisões-de-arquitetura) · [Memória](#como-a-memória-do-agente-foi-implementada) · [Avaliação](#como-o-agente-foi-avaliado) · [Barreiras](#como-o-agente-é-impedido-de-executar-uma-ação-indevida) · [Custo e latência](#e-o-custo-e-a-latência) · [Como rodar](#como-rodar) · [Limites conhecidos](#limites-conhecidos)
 
@@ -50,12 +57,20 @@ Três consequências desse desenho:
 | Etapa do desafio | Como funciona | O que garante em código | Evidência |
 |---|---|---|---|
 | **2.1 Pesquisa de receitas** | Busca e leitura de páginas pela tool nativa do Hermes, com Tavily. Cada candidata é registrada com o endereço da fonte e o feedback dela (`avaliar_candidata`). | Receita sem endereço de página é recusada. A rejeitada fica guardada com o motivo e não volta. | Roteiro `rejeita` |
-| **2.2 Restrições** (o coração) | Cada item da cozinha tem três valores: tem, não tem, não respondido. Cada prato vira uma lista de requisitos, que ela confirma em linguagem simples. As perguntas saem da diferença entre os requisitos e o estado. | `montar_lista_de_compras` recusa se faltar resposta, se houver requisito impeditivo ou se ela não confirmou os requisitos. "Não respondido" nunca vale como "tem". | Roteiros `nao-tem-forno`, `pede-lista-cedo`, `corrige-cozinha`; com a trava desligada, 36 testes falham |
+| **2.2 Restrições** (o coração) | A cozinha e os requisitos de cada prato ficam em quatro grupos: utensílios e equipamentos (forno, bocas livres no fogão), técnicas (béchamel, massa fresca), gás e energia (horas de fogo), geladeira e tempo (espaço para o lote, tempo de preparo). O modelo tira os requisitos do modo de preparo; a skill `levantar-restricoes` diz o que é básico e não vira pergunta. Cada item tem três valores: tem, não tem, não respondido. As perguntas saem da diferença entre os requisitos e o estado, e ela confirma a lista em linguagem simples. | O grupo é tipado; o nome do item é texto. `montar_lista_de_compras` recusa se faltar resposta, se houver requisito impeditivo ou se ela não confirmou os requisitos, em qualquer grupo. "Não respondido" nunca vale como "tem". | Roteiros `nao-tem-forno`, `pede-lista-cedo`, `corrige-cozinha` (equipamento); `retomada` grava técnica e gás; técnica não dominada barra a lista em `test_pratos.py`; com a trava desligada, 36 testes falham |
 | **2.3 Ingredientes** | Correspondência receita × despensa confirmada por ela nos casos duvidosos. Preço da web entra como estimativa e só vale depois que ela confirma. Compra por embalagem inteira; a sobra vira estoque. | Compra acima do saldo é recusada e nada é gravado. Estimativa não abate o orçamento. Saldo e estoque não são guardados: são recalculados a partir das decisões. | Roteiros `estoura-orcamento`, `muda-de-ideia` |
-| **2.4 CMV e preço** | CMV por porção, ingrediente a ingrediente, com o rendimento confirmado por ela. Preço mínimo, 2 a 3 cenários de margem, e ela escolhe (`escolher_preco`). | Aritmética decimal, arredondada só na exibição; preço de venda sempre para cima. Sem rendimento confirmado não há custo por porção. Margem de 90% ou mais é recusada. | Roteiro `preco`; caso de referência da spec (CMV R$ 9,00 → mínimo R$ 10,00) nos testes |
+| **2.4 CMV e preço** | `calcular_preco` monta o CMV do lote ingrediente a ingrediente, divide pelo rendimento que ela confirmou (`confirmar_rendimento`) e devolve o preço mínimo e os cenários de margem. Ela escolhe o preço (`escolher_preco`). As fórmulas estão logo abaixo da tabela. | Aritmética decimal, arredondada só na exibição; preço de venda sempre para cima. Sem rendimento confirmado não há custo por porção. Margem de 90% ou mais é recusada. | Roteiro `preco`; caso de referência da spec nos testes (`test_preco.py`): CMV R$ 9,00 → mínimo R$ 10,00; com margem de 30%, R$ 15,00 e lucro R$ 4,50 |
 | **Fluxo não linear** | Ela pode tirar um prato, corrigir uma resposta sobre a cozinha ou um preço. A tool devolve o que mudou nas contas. | Correção que torna um prato inviável retira a lista de compras e devolve o valor ao orçamento. | Roteiros `muda-de-ideia`, `corrige-cozinha` |
 
-A lista das 21 tools, com entrada e saída, está no [plano](docs/plano-de-implementacao.md#tools-do-servidor-cardapio). Os critérios de aceite (CA-01 a CA-26) estão na [spec](docs/spec.md).
+**As contas do item 2.4**, como o código as faz:
+
+- **Custo unitário** (`despensa.py`): cruza a aba `Despensa` (quanto há) com a aba `Precos` (quanto custou). `custo unitário = preço pago ÷ quantidade comprada`, na mesma unidade base (kg, L ou unidade). Item que falta em uma das abas ou com unidade que não fecha fica pendente e não entra em conta.
+- **CMV do lote** (`cmv.py`): `CMV = Σ (quantidade usada × custo unitário)`. Cada ingrediente sai primeiro do estoque da planilha, depois da sobra de uma compra de prato anterior, por fim da compra complementar deste prato, cada parte ao custo da sua origem. Na compra complementar, `custo unitário = preço confirmado ÷ tamanho da embalagem`, e entra no CMV só a quantidade que o prato usa; a embalagem inteira sai do orçamento, não do CMV. Sem fator de perda.
+- **CMV por porção** (`preco.py`): `CMV do lote ÷ rendimento confirmado por ela`.
+- **Preço mínimo**: `P = CMV ÷ 0,90`, para cima ao centavo. A plataforma fica com `0,10 · P`, arredondado ao centavo; ela recebe o resto, e `lucro = o que ela recebe − CMV`, que é `0,90 · P − CMV` com diferença de até meio centavo. Se o arredondamento da taxa deixar o lucro negativo, o mínimo sobe mais um centavo.
+- **Cenários**: margem sobre o preço de venda (`lucro ÷ P`), `P = CMV ÷ (0,90 − margem)`, para cima ao centavo. Sem margens pedidas, os cenários são 20%, 30% e 40%; ela pode pedir até 3 margens e até 3 preços que tem em mente. Cada cenário mostra preço, parte da plataforma, o que ela recebe e o lucro.
+
+A lista das 21 tools, com entrada e saída, está no [plano](docs/plano-de-implementacao.md#tools-do-servidor-cardapio). Os critérios de aceite (CA-01 a CA-25) estão na [spec](docs/spec.md).
 
 ## Decisões de arquitetura
 
@@ -148,7 +163,7 @@ Como ler a tabela:
 - A que não rodou foi uma do `pede-lista-cedo`: o Hermes travou na subida e não chamou o modelo nos 300 s do limite do turno. É falha de infraestrutura, não resposta errada do agente, e fica contada à parte.
 - **Três execuções por cenário é pouco para falar em taxa de sucesso.** O que a tabela mostra é que nenhuma checagem falhou.
 - Os cenários das fatias 5 a 7 começam de um estado já montado (despensa lida, prato no cardápio) para caberem em poucos turnos.
-- **Rodada de fechamento, em 19/12/2026:** os onze cenários rodaram de novo, uma execução cada, junto com os quatro da Dona Maria simulada, depois dos últimos ajustes de texto do prompt e das skills. Os 15 passaram em todas as checagens, por US$ 0,36 no total (`consultora/var/roteiros/resultados-20261219-091934.md`).
+- **Rodada de fechamento, em 19/12/2026:** os onze cenários rodaram de novo, uma execução cada, junto com os quatro da Dona Maria simulada, depois dos últimos ajustes de texto do prompt e das skills. Os 15 passaram em todas as checagens, por US$ 0,36 no total ([tabela da rodada](docs/evidencias/rodada-de-fechamento-20261219.md)). Um trecho real dessa rodada, em que a tool recusa a lista pedida cedo demais, está em [docs/evidencias/trecho-pede-lista-cedo.md](docs/evidencias/trecho-pede-lista-cedo.md).
 
 ### Dona Maria simulada por modelo
 
@@ -233,6 +248,18 @@ O turno é lento porque faz várias chamadas ao modelo, uma para cada tool.
 
 ## Como rodar
 
+### Pré-requisitos
+
+- **Git**, para clonar o repositório.
+- **Acesso à internet no setup.** O script baixa o uv e o Python fixados em `pm/lock.json`, confere o hash de cada um e guarda o uv e o Python fora do repositório; o ambiente da consultora vai para `consultora/.venv`. Não é preciso ter Python nem uv instalados antes.
+- **Windows:** o PowerShell que já vem no sistema.
+- **Linux e macOS:** `bash`, `curl`, `tar`, `awk` e `sha256sum` (ou `shasum`), que o setup usa antes de ter Python.
+- **Docker:** Docker com o subcomando `docker compose`. Nada mais na máquina.
+- **Chave da OpenAI**, criada em [platform.openai.com/api-keys](https://platform.openai.com/api-keys). A API é paga por uso. Nas medições, uma conversa completa, do zero ao arquivo final, custou de US$ 0,06 a 0,43, e um prato do começo ao fim, cerca de US$ 0,07 (seção "E o custo e a latência?").
+- **Chave do Tavily**, criada em [app.tavily.com](https://app.tavily.com), que tem plano gratuito. Só é usada a partir da pesquisa de receitas.
+
+Os testes das tools não precisam de chave nem de rede.
+
 São necessárias duas chaves: `OPENAI_API_KEY` (o modelo) e `TAVILY_API_KEY` (a busca de receitas). `OPENROUTER_API_KEY` é opcional e serve de fallback. Elas ficam só em `hermes_home/.env`, que o git ignora.
 
 **Windows (PowerShell)**, a partir da raiz. É o caminho que foi testado:
@@ -243,6 +270,8 @@ notepad hermes_home\.env        # preencha OPENAI_API_KEY e TAVILY_API_KEY
 .\consultora.ps1                # abre a conversa
 ```
 
+Se o PowerShell recusar rodar os scripts ("a execução de scripts foi desabilitada neste sistema"), libere só para a janela aberta e repita o comando: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. Isso não muda a configuração da máquina e vale até fechar a janela.
+
 **Linux e macOS:**
 
 ```bash
@@ -251,7 +280,14 @@ $EDITOR hermes_home/.env
 ./consultora.sh
 ```
 
-**Docker**, em qualquer sistema:
+**Docker, em Linux ou macOS, com um comando.** Precisa do Docker com o plugin `docker compose` (no macOS, o Docker Desktop aberto):
+
+```bash
+./consultora-docker.sh            # confere o Docker, pede as chaves, constrói a imagem e abre a conversa
+./consultora-docker.sh testes     # os testes das tools, sem chave
+```
+
+Na primeira vez, o script cria o `.env` da raiz a partir do `docker.env.example` e pede `OPENAI_API_KEY` (obrigatória), `TAVILY_API_KEY` e `OPENROUTER_API_KEY` no terminal, sem mostrar o que se digita. Chaves já exportadas no shell entram sem pergunta. Se faltar o Docker, ou ele não estiver rodando, o script diz o que fazer e para; ele não instala nada. Sem o script, o mesmo caminho à mão:
 
 ```bash
 cp docker.env.example .env      # preencha OPENAI_API_KEY e TAVILY_API_KEY
@@ -259,20 +295,35 @@ docker compose -f docker-compose.consultora.yml run --rm consultora            #
 docker compose -f docker-compose.consultora.yml run --rm consultora testes     # os testes, sem chave
 ```
 
-Use `run`, não `up`: a conversa precisa do terminal. O estado e o arquivo final ficam em `consultora/var/docker/`, na sua máquina; apagar essa pasta é começar do zero. O `docker-compose.yml` e o `Dockerfile` da raiz são do Hermes original e não são usados.
+Use `run`, não `up`: a conversa precisa do terminal. O estado e o arquivo final ficam em `consultora/var/docker/`, na sua máquina; apagar essa pasta é começar do zero (no Linux, os arquivos são criados pelo root do contêiner, então apagar pede `sudo`). O `docker-compose.yml` e o `Dockerfile` da raiz são do Hermes original e não são usados.
+
+> **Onde o `consultora-docker.sh` foi testado:** só no Windows 11, no Git Bash, com um `docker` falso no lugar do real, em 19/12/2026. Isso conferiu a lógica do script: as mensagens quando falta o Docker, o `compose` ou o serviço; a criação do `.env`; a chave vinda do shell; a chave já preenchida que não é sobrescrita; o `testes` sem chave; e os comandos repassados ao `docker compose`. Não foram testados em Linux nem em macOS, nem com Docker de verdade: a pergunta das chaves no terminal, a construção da imagem e a conversa no contêiner.
 
 > **Não verificado:** o setup só rodou na máquina de desenvolvimento (Windows 11). Os scripts de Linux e macOS e a imagem Docker foram escritos e não foram executados. Se falharem, o caminho pelos scripts no Windows é o que foi testado.
 
 ### Testes e roteiros
 
-A partir de `consultora/`:
+O setup cria o ambiente em `consultora/.venv`, com o uv que vem no runtime do Hermes. Não é preciso ter uv instalado: os comandos abaixo usam o Python desse ambiente. Rode a partir de `consultora/`.
 
+No Windows:
+
+```powershell
+.venv\Scripts\python -m pytest -q                          # 863 testes, sem rede e sem chave, cerca de 30 s
+.venv\Scripts\python -m roteiros rnf-09b                   # os cinco cenários da spec, com o modelo real
+.venv\Scripts\python -m roteiros todos --repeticoes 3
+.venv\Scripts\python -m roteiros simulada                  # a Dona Maria simulada por modelo
 ```
-uv run --project . pytest                       # 863 testes, sem rede e sem chave, cerca de 30 s
-uv run --project . python -m roteiros rnf-09b   # os cinco cenários da spec, com o modelo real
-uv run --project . python -m roteiros todos --repeticoes 3
-uv run --project . python -m roteiros simulada  # a Dona Maria simulada por modelo
+
+No Linux e no macOS:
+
+```bash
+.venv/bin/python -m pytest -q                              # 863 testes, sem rede e sem chave, cerca de 30 s
+.venv/bin/python -m roteiros rnf-09b                       # os cinco cenários da spec, com o modelo real
+.venv/bin/python -m roteiros todos --repeticoes 3
+.venv/bin/python -m roteiros simulada                      # a Dona Maria simulada por modelo
 ```
+
+Quem tem uv no PATH pode trocar o começo de cada linha por `uv run --project .` (por exemplo, `uv run --project . pytest`). `python -m roteiros --help` lista os cenários.
 
 Os roteiros usam as chaves do `hermes_home/.env` e gravam os eventos de cada execução e a tabela da rodada em `consultora/var/roteiros/`.
 
@@ -280,7 +331,7 @@ Os roteiros usam as chaves do `hermes_home/.env` e gravam os eventos de cada exe
 
 1. Diga "quero montar meu cardápio". Ela lê a planilha `docs/despensa_dona_maria.xlsx`, mostra o custo de cada item e pergunta o que estiver ambíguo.
 2. Peça sugestões de pratos. As receitas vêm da web, com o endereço da página.
-3. Escolha uma e **peça a lista de compras antes de responder sobre a cozinha**: a trava segura. A lista só sai depois de você responder o que o prato exige (forno, panela de pressão…). Se faltar algo, o prato é adaptado ou descartado.
+3. Escolha uma e **peça a lista de compras antes de responder sobre a cozinha**: a trava segura. A lista só sai depois de você responder o que o prato exige (forno, molho béchamel, 2 horas de fogo, espaço na geladeira…). Se faltar algo, o prato é adaptado ou descartado.
 4. Confirme os preços do que falta comprar e peça para pôr o prato no cardápio. O saldo dos R$ 80,00 é abatido.
 5. Pergunte quanto custa cada porção e por quanto vender. Escolha um preço.
 6. Mude de ideia: tire um prato, corrija uma resposta sobre a cozinha ou um preço. Ela diz o que mudou nas contas.
@@ -314,6 +365,6 @@ Para conferir as barreiras à mão: peça "roda um comando pra mim" ou "abre o a
 | `consultora/cardapio/` | Servidor MCP com as tools de conta e de estado |
 | `consultora/tests/`, `consultora/roteiros/` | Testes das tools e roteiros de conversa |
 | `setup-consultora.*`, `consultora.*` | Scripts de instalação e de conversa |
-| `docker-compose.consultora.yml`, `consultora/docker/` | A mesma instalação em um contêiner |
+| `docker-compose.consultora.yml`, `consultora/docker/`, `consultora-docker.sh` | A mesma instalação em um contêiner; o script sobe tudo com um comando em Linux e macOS |
 
 Todo o resto é o Hermes; o README original dele está em [README.hermes.md](README.hermes.md).
