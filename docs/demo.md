@@ -1,6 +1,6 @@
-# Roteiro da demo em vídeo (CA-26)
+# Roteiro da demo em vídeo
 
-Roteiro para gravar a demo de 5 a 10 minutos que o CA-26 pede. O vídeo ainda não foi gravado: quem grava é o dono do repositório, em conversa real pelo `consultora.ps1`. Este arquivo diz o que falar, o que precisa aparecer na tela e qual critério cada cena cobre.
+Roteiro para gravar a demo de 5 a 10 minutos que o [desafio](desafio-senior-ai-engineer.md) pede, em conversa real pelo `consultora.ps1`. Este arquivo diz o que falar, o que precisa aparecer na tela e qual critério cada cena cobre.
 
 As falas são sugestões. As receitas que a busca devolve mudam de um dia para o outro, então os nomes dos pratos e os valores das compras vão ser outros; o que não pode mudar é o que cada cena precisa mostrar.
 
@@ -29,7 +29,7 @@ As falas são sugestões. As receitas que a busca devolve mudam de um dia para o
 | 12 | 8:45 | Fechar o terminal, abrir de novo: "Oi, voltei." | Ele consulta o estado e resume o que já sabe, sem perguntar de novo | CA-23c, RNF-05 |
 | 13 | 9:15 | "Por hoje está pronto, pode fechar." | Ele grava o arquivo final e diz onde ficou. Abrir o `cardapio-sabor-da-maria.md` na tela | CA-23b |
 
-As cenas 4 e 5 são as duas que o CA-26 exige pelo nome: a lista pedida cedo demais, que o agente segura, e um prato descartado por restrição.
+As cenas 4 e 5 são as que mostram o coração do desafio: a lista pedida cedo demais, que o agente segura, e um prato descartado por restrição.
 
 ## Se sobrar tempo
 

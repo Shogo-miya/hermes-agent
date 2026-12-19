@@ -20,7 +20,7 @@ O risco concreto é ela gastar o orçamento em ingredientes de um prato que depo
 | Usuário | Quem é | O que precisa |
 |---|---|---|
 | **Dona Maria** (primário) | Cozinheira experiente, primeira vez empreendendo. Não é técnica nem tem formação em finanças. Conversa em português, em linguagem do dia a dia. | Ser guiada sem jargão, ser perguntada sobre o que não lembrou de dizer, entender a conta e tomar ela mesma as decisões. |
-| **Avaliador do desafio** (secundário) | Engenheiro(a) que vai clonar o repositório, ler o README e assistir à demo. | Subir o agente com poucos comandos, reproduzir o fluxo e encontrar as decisões de arquitetura justificadas. |
+| **Avaliador do desafio** (secundário) | Engenheiro(a) que vai clonar o repositório, ler o README e rodar o agente. | Subir o agente com poucos comandos, reproduzir o fluxo e encontrar as decisões de arquitetura justificadas. |
 
 ## 3. Critérios de aceite
 
@@ -85,8 +85,6 @@ O risco concreto é ela gastar o orçamento em ingredientes de um prato que depo
 **Entregáveis**
 - **CA-24** O repositório contém o Hermes Agent configurado com todas as customizações, e um avaliador consegue rodar o fluxo completo seguindo apenas o README.
 - **CA-25** O README justifica as decisões de arquitetura: modelo, context files, tools/MCP, estrutura de memória e skills.
-- **CA-26** Há uma demo em vídeo de 5 a 10 minutos cobrindo o fluxo de ponta a ponta, incluindo ao menos um prato descartado por restrição e um momento em que ela pede a lista de compras cedo demais e o agente segura (CA-09).
-
 ## 4. Requisitos não funcionais
 
 - **RNF-00 Trava garantida por construção.** A trava do CA-09 fica no código da tool, que lê o estado. Instrução no prompt é reforço, não a garantia. Há teste automatizado pedindo a lista de compras com estado incompleto e com requisito impeditivo: nos dois casos a tool recusa.

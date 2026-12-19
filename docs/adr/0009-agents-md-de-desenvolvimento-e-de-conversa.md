@@ -48,7 +48,7 @@ Regras para mudar uma decisão, registradas no `AGENTS.md` da raiz e no [índice
 ## Consequências
 
 - Quem abre o repositório com um agente de código encontra, na raiz, o guia certo para a tarefa de desenvolver.
-- O diretório de trabalho da demo é a raiz. Não há passo de `cd` para o avaliador.
+- O diretório de trabalho da consultora é a raiz. Não há passo de `cd` para o avaliador.
 - Quem rodar o Hermes deste fork na raiz para outra finalidade recebe as regras da consultora. É aceito: o fork existe para ser a consultora.
 - Na raiz ficam lado a lado `AGENTS.md` (para quem desenvolve) e `.hermes.md` (para a consultora). O topo de cada um diz para quem é.
 - O nome começa com ponto e some da listagem padrão de arquivos em Linux e macOS. O README aponta para ele.

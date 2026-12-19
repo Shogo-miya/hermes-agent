@@ -88,7 +88,7 @@ Além dos cinco, cada fatia do [plano](../plano-de-implementacao.md) traz um cen
 
 ## Consequências
 
-- **Os roteiros rodam em sessões de uma pergunta só**, que o Hermes trata diferente da conversa interativa: sem a tool `clarify`, com outra instrução sobre quando carregar skill e sem a postura de código. A sessão criada assim continua assim quando retomada com `--resume`. O que os roteiros provam vale para o estado e para as tools de domínio; a forma de perguntar e o carregamento de skills são conferidos na conversa interativa e na demo ([ADR 0012](0012-estrategia-de-avaliacao.md)).
+- **Os roteiros rodam em sessões de uma pergunta só**, que o Hermes trata diferente da conversa interativa: sem a tool `clarify`, com outra instrução sobre quando carregar skill e sem a postura de código. A sessão criada assim continua assim quando retomada com `--resume`. O que os roteiros provam vale para o estado e para as tools de domínio; a forma de perguntar e o carregamento de skills são conferidos no checklist de conversa ([ADR 0012](0012-estrategia-de-avaliacao.md)).
 - **As checagens leem o arquivo de estado, não a saída das tools no registro de eventos.** O `stream-json` corta a saída de cada tool em 5.000 caracteres, e um JSON cortado não se lê.
 - **Código de saída 3** significa que a sessão precisava de uma pessoa para continuar (uma confirmação, por exemplo) e desistiu. O executor trata como falha do cenário e guarda a mensagem.
 - **O isolamento depende de o `.env` de cada perfil ser diferente.** Dois perfis com a mesma rota de servidor MCP dividiriam o mesmo processo; como `ESTADO_PATH` muda a cada execução, cada perfil tem o seu.
@@ -96,7 +96,6 @@ Além dos cinco, cada fatia do [plano](../plano-de-implementacao.md) traz um cen
 - Os roteiros usam rede e modelo, custam dinheiro e não são determinísticos. Ficam separados dos testes do RNF-09 e não rodam a cada alteração. Cada cenário roda mais de uma vez, e o README mostra a taxa de sucesso.
 - A busca na web é real nos roteiros. Uma receita diferente a cada execução é esperada; as checagens não dependem de qual prato apareceu.
 - Os números de tokens e duração destes roteiros são a medição das metas do [ADR 0001](0001-modelo-e-provedor.md).
-- O arquivo de eventos de cada cenário serve de material para a demo em vídeo (CA-26).
 
 ## Evidências
 

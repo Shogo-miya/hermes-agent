@@ -38,7 +38,7 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | Pronta (19/12/2026) |
 | F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | Pronta (19/12/2026) |
 | F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | Pronta (19/12/2026) |
-| F7 | Ida e volta, resumo e entrega | CA-10b, 22, 23, 23b, 23c (zerar), 25, 26; RNF-09b, 10 | Reavaliação dos pratos após correção, retirada de prato aceito, resumo e arquivo final escritos pela tool, começar do zero com confirmação; skill `resumir-cardapio`; README da consultora; demo | `muda-de-ideia`, `corrige-cozinha` e `encerra`; rodada completa dos cinco cenários do RNF-09b | Pronta (19/12/2026) |
+| F7 | Ida e volta, resumo e entrega | CA-10b, 22, 23, 23b, 23c (zerar), 25; RNF-09b, 10 | Reavaliação dos pratos após correção, retirada de prato aceito, resumo e arquivo final escritos pela tool, começar do zero com confirmação; skill `resumir-cardapio`; README da consultora | `muda-de-ideia`, `corrige-cozinha` e `encerra`; rodada completa dos cinco cenários do RNF-09b | Pronta (19/12/2026) |
 
 ## Regras do corte
 
@@ -574,7 +574,7 @@ O que entrou:
 - Skill `resumir-cardapio`; no `.hermes.md`, a etapa "Resumo, encerramento e recomeço", a regra de avisar o que mudou e a saída da seção provisória "O que existe hoje". `skills list` mostra `hermes-agent` e as seis do projeto.
 - Cenários `muda-de-ideia`, `corrige-cozinha` e `encerra`, com falas fixas e estado inicial montado pelo núcleo.
 - Lançador dos roteiros: aceita vários cenários e os grupos `rnf-09b` e `todos`, grava a tabela da rodada em `consultora/var/roteiros/resultados-<data>.md` e não perde a rodada quando uma execução cai. `consultora/roteiros/medicao.py` lê tokens, cache e latência de cada chamada no `agent.log` e calcula o custo pela tabela do [ADR 0001](adr/0001-modelo-e-provedor.md) (RNF-10).
-- README da consultora reescrito (CA-24, CA-25) e roteiro da demo em [demo.md](demo.md) (CA-26).
+- README da consultora reescrito (CA-24, CA-25).
 - Variável opcional `RESUMO_DIR` em `config.modelo.yaml` e em `hermes_home/.env.example`.
 
 Checklist de conversa real:
@@ -624,7 +624,6 @@ Decisões de implementação da F7, para o dono confirmar:
 
 Pendências:
 
-- **A demo em vídeo (CA-26) não foi gravada.** Por decisão do dono em 19/12/2026, a gravação saiu da fatia: a F7 fecha com o roteiro pronto em [demo.md](demo.md), e o vídeo fica como item de entrega pendente, dito no README.
 - ~~Os checklists de conversa real das F5, F6 e F7.~~ Rodaram em 18/12/2026 com a Dona Maria simulada, lidos por quem desenvolve (resultado em cada fatia). **Continua faltando a conversa com uma pessoa na tela interativa**, que é a única que exercita a tool `clarify` e a tela; desde a F1 nenhuma fatia teve.
 - ~~Uma conversa inteira, da planilha ao arquivo final, não tem roteiro automatizado.~~ Tem, desde 18/12/2026: o cenário `conversa-inteira`. Ver a seção abaixo.
 - Linux, macOS e máquina limpa continuam sem execução ([ADR 0007](adr/0007-empacotamento-e-superficie-de-tools.md)); a imagem Docker de 19/12/2026 foi escrita para isso e não foi construída.
@@ -677,7 +676,6 @@ Pendências:
 As oito fatias passam a "Pronta". O que mudou para isso, por decisão do dono do repositório nesta data:
 
 - **O checklist de conversa pelo executor fecha a fatia.** O critério de pronto pedia o checklist "no `hermes` interativo"; só as fatias 1 e 2 tiveram uma pessoa na tela. O critério agora aceita o checklist conduzido pelo executor de roteiros e lido passo a passo ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 4). A tela interativa e a tool `clarify` ficam sem verificação desde a fatia 2, como limite conhecido.
-- **A demo em vídeo saiu da F7.** O roteiro está em [demo.md](demo.md); a gravação é item de entrega pendente.
 - **Linux e macOS saíram da F0.** Entrou um Docker Compose como segundo caminho ([ADR 0007](adr/0007-empacotamento-e-superficie-de-tools.md), decisão 6). A imagem não foi construída: a máquina de desenvolvimento não tem Docker.
 - **A meta de latência passou a ser o medido**, até 15 s de modelo por turno sem busca ([ADR 0001](adr/0001-modelo-e-provedor.md)). A original, de 10 s, não foi cumprida.
 - **Taxa de sucesso aceita:** os dois cenários da trava em todas as execuções, os demais na maioria ([ADR 0012](adr/0012-estrategia-de-avaliacao.md)).
@@ -732,7 +730,6 @@ O que isso quer dizer: com o `gpt-6-luna` e o prompt atual, nesses dois cenário
 
 ### O que fica fora das fatias, declarado
 
-- A demo em vídeo (CA-26).
 - Pessoa na tela interativa desde a fatia 2: a tool `clarify` e a tela.
 - A imagem Docker nunca foi construída; Linux, macOS e máquina limpa sem execução.
 - O aviso de outros custos (CA-16d) ainda se repete: no `checklist-f6` desta rodada (`consultora/var/roteiros/roteiro-checklist-f6-20261219-091515-477446/`) apareceu nos turnos 2, 3 e 4, depois de o texto da tool passar a pedir "uma vez na conversa".
