@@ -13,7 +13,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from cardapio import preco, relato_de_preco
+from cardapio import preco, relato_de_mudancas, relato_de_preco
 from cardapio.erros import ErroDeDominio
 from cardapio.estado import Estado, carregar, gravar_reavaliando
 from cardapio.orcamento import Quadro
@@ -30,7 +30,7 @@ def _resposta(
     estado: Estado, receita: str, aviso: str | None, margens: object = None, precos: object = None,
 ) -> dict[str, Any]:
     """O cálculo de preço de um prato. Prato sem custo ainda devolve `recusa`, não `erro` (CA-15, CA-16b)."""
-    base = {"erro": None, "aviso": aviso, "recusa": None}
+    base = {"erro": None, "aviso": aviso, "recusa": None, "o_que_mudou": None}
     try:
         candidata = achar_candidata(estado.candidatas, receita)
         return {**base, **relato_de_preco.descrever_preco(estado.quadro, candidata, margens, precos)}
@@ -49,10 +49,12 @@ def registrar_tools_de_preco(servidor: MCPServer, caminho_estado: Path) -> None:
             candidata = achar_candidata(antes.candidatas, receita)
             gravacao = gravar_reavaliando(caminho_estado, antes, antes.com_pratos(mudar(antes.quadro, candidata)))
         except (ForaDoCardapio, RendimentoPorConfirmar) as recusa:
-            return {"erro": None, "aviso": carga.aviso, **SEM_PRECO, "recusa": str(recusa)}
+            return {"erro": None, "aviso": carga.aviso, "o_que_mudou": None, **SEM_PRECO, "recusa": str(recusa)}
         except ErroDeDominio as erro:
-            return {"erro": str(erro), "aviso": carga.aviso, "recusa": None, **SEM_PRECO}
-        return _resposta(gravacao.estado, receita, carga.aviso)
+            return {"erro": str(erro), "aviso": carga.aviso, "recusa": None, "o_que_mudou": None, **SEM_PRECO}
+        return _resposta(gravacao.estado, receita, carga.aviso) | {
+            "o_que_mudou": relato_de_mudancas.descrever(gravacao.mudancas),
+        }
 
     @servidor.tool()
     def confirmar_rendimento(receita: str, porcoes: int | str) -> dict[str, Any]:
@@ -90,7 +92,8 @@ def registrar_tools_de_preco(servidor: MCPServer, caminho_estado: Path) -> None:
           e `de_cada_10_reais` (quanto fica com ela a cada R$ 10 que o cliente paga). Cada valor
           tem a conta ao lado (`conta_do_preco`, `conta_do_lucro`...). `alerta` avisa de prejuízo.
         - `preco_escolhido`: o preço que ela já escolheu, com os mesmos campos, ou nulo.
-        - `observacoes`: o que a conta não inclui. Conte a ela.
+        - `observacoes`: o que a conta não inclui. Vem em toda resposta; conte a ela uma vez só na
+          conversa, e não repita nas respostas seguintes.
         Mostre a conta passo a passo, ingrediente por ingrediente. A decisão do preço é dela.
         """
         carga = carregar(caminho_estado)

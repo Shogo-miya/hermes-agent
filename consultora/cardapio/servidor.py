@@ -16,19 +16,21 @@ from cardapio.cozinha import descrever_cozinha, descrever_registro, registrar_re
 from cardapio.despensa import Despensa, corrigir_item, descrever_item, descrever_pendencias, montar_despensa
 from cardapio.despensa import informar_embalagem as nucleo_informar_embalagem
 from cardapio.erros import EntradaInvalida, ErroDeDominio, PlanilhaInvalida
-from cardapio import relato, relato_de_preco
+from cardapio import relato, relato_de_mudancas, relato_de_preco
 from cardapio.estado import Estado, carregar, gravar, gravar_reavaliando
 from cardapio.planilha import ler_planilha
 from cardapio.receitas import avaliar_candidata as nucleo_avaliar_candidata
 from cardapio.receitas import descrever_candidata, o_que_evitar
 from cardapio.receitas import registrar_candidatas as nucleo_registrar_candidatas
 from cardapio.tools_de_compras import registrar_tools_de_compras
+from cardapio.tools_de_encerramento import registrar_tools_de_encerramento
 from cardapio.tools_de_preco import registrar_tools_de_preco
 from cardapio.tools_de_pratos import registrar_tools_de_pratos
 
 NOME_SERVIDOR = "cardapio"
 VAR_ESTADO = "ESTADO_PATH"
 VAR_DESPENSA = "DESPENSA_XLSX"
+VAR_RESUMO = "RESUMO_DIR"
 TOOL_LEITURA = "ler_despensa"
 # O Hermes repassa `${VAR}` literal quando a variável não está definida (ADR 0002).
 MARCADOR_NAO_RESOLVIDO = "${"
@@ -59,6 +61,17 @@ def caminho_da_despensa(ambiente: dict[str, str]) -> Path | None:
     return Path(valor)
 
 
+def pasta_do_resumo(ambiente: dict[str, str], caminho_estado: Path) -> Path:
+    """Onde o arquivo final do cardápio é gravado (CA-23b). Sem a variável, ao lado do arquivo de estado."""
+    valor = ambiente.get(VAR_RESUMO, "").strip()
+    if not valor or valor.startswith(MARCADOR_NAO_RESOLVIDO):
+        return caminho_estado.parent
+    pasta = Path(valor)
+    if not pasta.is_absolute():
+        raise ConfiguracaoInvalida(f"{VAR_RESUMO} precisa ser um caminho absoluto; veio '{valor}'.")
+    return pasta
+
+
 def _planilha_a_ler(indicada: str | None, padrao: Path | None) -> Path:
     if indicada and indicada.strip():
         caminho = Path(indicada.strip()).expanduser()
@@ -76,6 +89,7 @@ def _resposta_da_despensa(despensa: Despensa | None, **campos: Any) -> dict[str,
         "erro": None,
         "aviso": None,
         "fora_do_cardapio": [],
+        "o_que_mudou": None,
         **campos,
         "origem": despensa.origem if despensa else None,
         "itens": [descrever_item(item) for item in itens],
@@ -89,6 +103,7 @@ def _resposta_do_item(despensa: Despensa | None, ingrediente: str, **campos: Any
         "erro": None,
         "aviso": None,
         "fora_do_cardapio": [],
+        "o_que_mudou": None,
         **campos,
         "item": descrever_item(despensa.item(ingrediente)) if despensa else None,
         "pendencias": [p for item in itens for p in descrever_pendencias(item)],
@@ -101,13 +116,16 @@ def _resposta_das_receitas(estado: Estado, **campos: Any) -> dict[str, Any]:
         "aviso": None,
         "listas_retiradas": [],
         "fora_do_cardapio": [],
+        "o_que_mudou": None,
         **campos,
         "candidatas": [descrever_candidata(c) for c in estado.candidatas],
         "para_as_proximas_buscas": o_que_evitar(estado.candidatas, estado.cozinha),
     }
 
 
-def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) -> MCPServer:
+def criar_servidor(
+    caminho_estado: Path, planilha_padrao: Path | None = None, pasta_do_resumo: Path | None = None,
+) -> MCPServer:
     servidor = MCPServer(
         NOME_SERVIDOR,
         instructions="Contas e estado da consultora de cardápio da Dona Maria.",
@@ -124,7 +142,10 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
             gravacao = gravar_reavaliando(caminho_estado, antes, antes.com_despensa(despensa))
         except ErroDeDominio as erro:
             return _resposta_do_item(None, ingrediente, erro=str(erro), aviso=carga.aviso)
-        return _resposta_do_item(despensa, ingrediente, aviso=carga.aviso, fora_do_cardapio=list(gravacao.fora_do_cardapio))
+        return _resposta_do_item(
+            despensa, ingrediente, aviso=carga.aviso, fora_do_cardapio=list(gravacao.fora_do_cardapio),
+            o_que_mudou=relato_de_mudancas.descrever(gravacao.mudancas),
+        )
 
     @servidor.tool()
     def consultar_estado() -> dict[str, Any]:
@@ -180,7 +201,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         `pendencias` lista o que precisa ser resolvido com ela, e como. Item com
         pendência não tem custo e não entra em nenhuma conta.
         `fora_do_cardapio` traz os pratos que saíram do cardápio porque a despensa relida não fecha
-        mais a conta deles: avise a ela.
+        mais a conta deles, e `o_que_mudou` o saldo e os custos de antes e de agora: avise a ela.
         Se `erro` vier preenchido, nada foi lido: conte a ela e siga o que a mensagem pede.
         """
         carga = carregar(caminho_estado)
@@ -194,6 +215,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
             return _resposta_da_despensa(None, erro=str(erro), aviso=carga.aviso, ja_estava_registrada=guardada is not None)
         return _resposta_da_despensa(
             despensa, aviso=carga.aviso, ja_estava_registrada=False, fora_do_cardapio=list(gravacao.fora_do_cardapio),
+            o_que_mudou=relato_de_mudancas.descrever(gravacao.mudancas),
         )
 
     @servidor.tool()
@@ -206,7 +228,8 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         Nunca preencha com um tamanho que ela não disse. `ingrediente` é o nome como aparece na despensa.
         Devolve o item atualizado, com a conta do custo, e as pendências que restam.
         `fora_do_cardapio`, aqui e em `corrigir_item_da_despensa`: os pratos que saíram do cardápio
-        porque, com o valor novo, a conta deles não fecha mais. Avise a ela.
+        porque, com o valor novo, a conta deles não fecha mais. `o_que_mudou`: o saldo, o custo e o
+        lucro dos pratos do cardápio, antes e depois da correção. Avise a ela.
         """
         return alterar_item(ingrediente, lambda d: nucleo_informar_embalagem(d, ingrediente, tamanho, usa_por_unidade))
 
@@ -248,8 +271,10 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         `nao_respondido` quando foi uma correção), a `cozinha` inteira como ficou e `pratos`:
         para cada prato em avaliação, o que ainda falta perguntar (`falta_perguntar`) e o que
         ela não tem (`impeditivos`). `listas_retiradas` traz os pratos que perderam a lista de
-        compras por causa desta resposta, e `fora_do_cardapio` os que saíram do cardápio, com o
-        valor devolvido ao orçamento: avise a ela. Com `erro`, nada foi gravado.
+        compras por causa desta resposta, e `fora_do_cardapio` os que saíram do cardápio. Quando
+        algo mudou nas contas, `o_que_mudou` traz quanto voltou ao orçamento, o saldo de antes e o de
+        agora e o custo novo dos pratos que ficaram: conte a ela, com os valores como vieram.
+        Com `erro`, nada foi gravado.
         """
         carga = carregar(caminho_estado)
         anterior = carga.estado
@@ -259,6 +284,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         except ErroDeDominio as erro:
             return {
                 "erro": str(erro), "aviso": carga.aviso, "registradas": [], "listas_retiradas": [], "fora_do_cardapio": [],
+                "o_que_mudou": None,
                 "cozinha": descrever_cozinha(anterior.cozinha),
                 "pratos": relato.descrever_pratos(anterior.quadro),
             }
@@ -268,6 +294,7 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
             "registradas": [descrever_registro(r) for r in registros],
             "listas_retiradas": list(gravacao.listas_retiradas),
             "fora_do_cardapio": list(gravacao.fora_do_cardapio),
+            "o_que_mudou": relato_de_mudancas.descrever(gravacao.mudancas),
             "cozinha": descrever_cozinha(cozinha),
             "pratos": relato.descrever_pratos(gravacao.estado.quadro),
         }
@@ -313,8 +340,10 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         A decisão é dela: não aceite nem rejeite por conta própria.
         Devolve a `candidata` como ficou, a `situacao_anterior` e `para_as_proximas_buscas`,
         com os motivos das rejeições e o que a cozinha não tem. `listas_retiradas` traz o prato
-        que perdeu a lista de compras por ela ter desistido dele, e `fora_do_cardapio` o que saiu
-        do cardápio, com o valor devolvido ao orçamento: avise a ela.
+        que perdeu a lista de compras por ela ter desistido dele, `fora_do_cardapio` o que saiu
+        do cardápio, e `o_que_mudou` quanto voltou ao orçamento e o saldo de antes e de agora: avise
+        a ela. Rejeitar é para a receita que ela não quer mais ver; se ela só quer tirar o prato do
+        cardápio e talvez voltar a ele, use `retirar_do_cardapio`.
         Com `erro`, nada foi gravado.
         """
         carga = carregar(caminho_estado)
@@ -326,18 +355,21 @@ def criar_servidor(caminho_estado: Path, planilha_padrao: Path | None = None) ->
         return _resposta_das_receitas(
             gravacao.estado, aviso=carga.aviso,
             listas_retiradas=list(gravacao.listas_retiradas), fora_do_cardapio=list(gravacao.fora_do_cardapio),
+            o_que_mudou=relato_de_mudancas.descrever(gravacao.mudancas),
             candidata=descrever_candidata(avaliacao.candidata), situacao_anterior=avaliacao.anterior.value,
         )
 
     registrar_tools_de_pratos(servidor, caminho_estado)
     registrar_tools_de_compras(servidor, caminho_estado)
     registrar_tools_de_preco(servidor, caminho_estado)
+    registrar_tools_de_encerramento(servidor, caminho_estado, pasta_do_resumo or caminho_estado.parent)
     return servidor
 
 
 def main() -> None:
     ambiente = dict(os.environ)
-    criar_servidor(caminho_do_estado(ambiente), caminho_da_despensa(ambiente)).run("stdio")
+    estado = caminho_do_estado(ambiente)
+    criar_servidor(estado, caminho_da_despensa(ambiente), pasta_do_resumo(ambiente, estado)).run("stdio")
 
 
 if __name__ == "__main__":

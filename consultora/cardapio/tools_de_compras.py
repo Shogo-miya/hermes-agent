@@ -1,4 +1,4 @@
-"""Tools de correspondência, preço e cardápio (fatia 5), registradas no servidor `cardapio`.
+"""Tools de correspondência, preço e cardápio (fatias 5 e 7), registradas no servidor `cardapio`.
 
 Camada fina (ADR 0002): as contas e as regras do cardápio moram em
 `cardapio.orcamento`. Toda gravação passa pela reavaliação, para que um preço
@@ -13,7 +13,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from cardapio import orcamento, relato
+from cardapio import orcamento, relato, relato_de_mudancas
 from cardapio.erros import ErroDeDominio
 from cardapio.estado import Estado, carregar, gravar, gravar_reavaliando
 from cardapio.orcamento import ForaDoOrcamento, ListaEmAberto, Quadro
@@ -29,6 +29,8 @@ def _resposta_do_cardapio(estado: Estado, candidata: Candidata | None, **campos:
         "aviso": None,
         "incluido": False,
         "recusa": None,
+        "fora_do_cardapio": [],
+        "o_que_mudou": None,
         **campos,
         "prato": relato.descrever_prato_no_quadro(quadro, candidata) if candidata else None,
         "orcamento": relato.descrever_orcamento(quadro),
@@ -48,6 +50,7 @@ def registrar_tools_de_compras(servidor: MCPServer, caminho_estado: Path) -> Non
             return resposta_da_lista(antes, candidata, erro=str(erro), aviso=carga.aviso)
         return resposta_da_lista(
             gravacao.estado, candidata, aviso=carga.aviso, fora_do_cardapio=list(gravacao.fora_do_cardapio),
+            o_que_mudou=relato_de_mudancas.descrever(gravacao.mudancas),
         )
 
     @servidor.tool()
@@ -127,3 +130,29 @@ def registrar_tools_de_compras(servidor: MCPServer, caminho_estado: Path) -> Non
         except ErroDeDominio as erro:
             return _resposta_do_cardapio(antes, candidata, erro=str(erro), aviso=carga.aviso)
         return _resposta_do_cardapio(estado, candidata, aviso=carga.aviso, incluido=True)
+
+    @servidor.tool()
+    def retirar_do_cardapio(receita: str) -> dict[str, Any]:
+        """Tira do cardápio um prato que ela já tinha aceitado. O valor da compra volta ao orçamento.
+
+        Chame quando ela disser que não quer mais um prato do cardápio. O prato continua viável, com
+        a lista e os preços que ela confirmou: `incluir_no_cardapio` põe de volta se ela mudar de
+        ideia. O preço de venda que ela tinha escolhido sai junto e é escolhido de novo se ele voltar.
+        Se ela não quer mais nem ver a receita, use `avaliar_candidata` com `rejeitada`.
+        `o_que_mudou` traz quanto voltou ao orçamento, o saldo de antes e o de agora e, para os pratos
+        que ficaram, o que mudou na compra e no custo deles (o estoque que este prato reservava fica
+        livre). Conte a ela com os valores como vieram.
+        Devolve `retirado`, o `prato`, o `orcamento` e o `cardapio`. Com `erro`, nada foi gravado.
+        """
+        carga = carregar(caminho_estado)
+        antes, candidata = carga.estado, None
+        try:
+            candidata = achar_candidata(antes.candidatas, receita)
+            novo = antes.com_cardapio(orcamento.retirar_do_cardapio(antes.quadro, candidata))
+            gravacao = gravar_reavaliando(caminho_estado, antes, novo)
+        except ErroDeDominio as erro:
+            return _resposta_do_cardapio(antes, candidata, erro=str(erro), aviso=carga.aviso, retirado=False)
+        return _resposta_do_cardapio(
+            gravacao.estado, candidata, aviso=carga.aviso, retirado=True,
+            fora_do_cardapio=list(gravacao.fora_do_cardapio), o_que_mudou=relato_de_mudancas.descrever(gravacao.mudancas),
+        )

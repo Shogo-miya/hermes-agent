@@ -220,6 +220,7 @@ def test_servidor_expoe_exatamente_as_tools_previstas(tmp_path):
         "registrar_requisitos", "confirmar_requisitos", "descartar_prato", "montar_lista_de_compras",
         "confirmar_correspondencia", "estimar_compras", "confirmar_compras", "incluir_no_cardapio",
         "confirmar_rendimento", "calcular_preco", "escolher_preco",
+        "retirar_do_cardapio", "resumir_cardapio", "comecar_do_zero",
     }
 
 

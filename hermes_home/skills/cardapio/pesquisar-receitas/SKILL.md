@@ -43,6 +43,7 @@ Busca receitas de verdade na web, que aproveitem a despensa da Dona Maria, mostr
    - não quer: `rejeitada`, com o motivo que ela deu. Se ela não disse por quê, pergunte antes de anotar;
    - vai pensar, ou voltou atrás: `apresentada`.
    Não anote nada sobre a receita de que ela não falou.
+   Um "gostei" sem dizer de qual só vale como aceite quando havia uma receita só na mesa. Se você mostrou duas ou três, pergunte de qual ela gostou, ou se foi de todas, antes de anotar `aceita`.
 10. Se ela contar algo da cozinha no meio da resposta ("não tenho forno"), grave com `registrar_cozinha` no mesmo turno e leve isso em conta na próxima busca.
 11. Se ela pedir mais opções, volte ao passo 1: `para_as_proximas_buscas`, na resposta das tools de receita, traz os motivos das rejeições e o que a cozinha não tem.
 

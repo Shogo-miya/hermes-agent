@@ -13,7 +13,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from cardapio import orcamento, relato
+from cardapio import orcamento, relato, relato_de_mudancas
 from cardapio import pratos as nucleo
 from cardapio.erros import EntradaInvalida, ErroDeDominio
 from cardapio.estado import Estado, carregar, gravar_reavaliando
@@ -38,6 +38,7 @@ def resposta_da_lista(estado: Estado, candidata: Candidata | None, **campos: Any
         **(relato.descrever_lista(quadro, candidata) if liberada and candidata else SEM_LISTA),
         "observacoes": [],
         "fora_do_cardapio": [],
+        "o_que_mudou": None,
         "prato": relato.descrever_prato_no_quadro(quadro, candidata) if candidata else None,
         **campos,
     }
@@ -52,12 +53,13 @@ def registrar_tools_de_pratos(servidor: MCPServer, caminho_estado: Path) -> None
             candidata = achar_candidata(antes.candidatas, receita)
             gravacao = gravar_reavaliando(caminho_estado, antes, antes.com_pratos(alterar(antes, candidata)))
         except ErroDeDominio as erro:
-            return {"erro": str(erro), "aviso": carga.aviso, "prato": None, "fora_do_cardapio": []}
+            return {"erro": str(erro), "aviso": carga.aviso, "prato": None, "fora_do_cardapio": [], "o_que_mudou": None}
         return {
             "erro": None,
             "aviso": carga.aviso,
             "prato": relato.descrever_prato_no_quadro(gravacao.estado.quadro, candidata),
             "fora_do_cardapio": list(gravacao.fora_do_cardapio),
+            "o_que_mudou": relato_de_mudancas.descrever(gravacao.mudancas),
         }
 
     @servidor.tool()
@@ -157,6 +159,7 @@ def registrar_tools_de_pratos(servidor: MCPServer, caminho_estado: Path) -> None
         return resposta_da_lista(
             gravacao.estado, candidata, aviso=carga.aviso,
             observacoes=list(avisos), fora_do_cardapio=list(gravacao.fora_do_cardapio),
+            o_que_mudou=relato_de_mudancas.descrever(gravacao.mudancas),
         )
 
 

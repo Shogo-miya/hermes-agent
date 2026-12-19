@@ -8,7 +8,8 @@ Regras que este módulo garante:
 - a invariante do RNF-05a é checada em toda gravação e em toda leitura: um estado
   que a viola não vai para o disco, e um arquivo que a viola é ilegível;
 - saldo do orçamento, estoque disponível, CMV e lucro não são guardados: saem do
-  cardápio e das compras a cada leitura (regra 5 do ADR 0003).
+  cardápio e das compras a cada leitura (regra 5 do ADR 0003);
+- começar do zero arquiva o arquivo com outro nome, não apaga (CA-23c).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from cardapio import orcamento, preco
+from cardapio import mudancas, orcamento, preco
 from cardapio.cozinha import Cozinha, Grupo, Resposta
 from cardapio.decimais import Dec
 from cardapio.despensa import Despensa
@@ -36,6 +37,7 @@ from cardapio.receitas import Candidata, chave_da_url
 VERSAO_SCHEMA = 1
 ORCAMENTO_INICIAL = Decimal("80.00")
 SUFIXO_ILEGIVEL = "ilegivel"
+SUFIXO_ARQUIVADO = "arquivado"
 FORMATO_DATA_ARQUIVO = "%Y%m%d-%H%M%S"
 
 _CONFIG = ConfigDict(frozen=True, extra="forbid")
@@ -135,13 +137,18 @@ class Gravacao:
     estado: Estado
     listas_retiradas: tuple[str, ...] = ()
     fora_do_cardapio: tuple[str, ...] = ()
+    # Saldo, estoque e custo dos pratos, antes e depois: o que há para contar a ela (CA-10b, CA-22).
+    mudancas: mudancas.Mudancas | None = None
 
 
 def gravar_reavaliando(caminho: Path, antes: Estado, novo: Estado) -> Gravacao:
     """Reavalia, grava e diz o que saiu: a forma de gravar qualquer alteração que mexa em prato, cozinha ou despensa."""
     reavaliado, retiradas = reavaliar(novo)
     gravar(caminho, reavaliado)
-    return Gravacao(reavaliado, retiradas, orcamento.fora_do_cardapio(antes.quadro, reavaliado.quadro))
+    return Gravacao(
+        reavaliado, retiradas, orcamento.fora_do_cardapio(antes.quadro, reavaliado.quadro),
+        mudancas.comparar(antes.quadro, reavaliado.quadro),
+    )
 
 
 @dataclass(frozen=True)
@@ -194,8 +201,23 @@ def _exigir_invariante(estado: Estado) -> None:
         raise InvarianteViolada("O estado não foi gravado. " + " ".join(apontadas))
 
 
+def arquivar(caminho: Path, agora: datetime | None = None) -> Path | None:
+    """Guarda o arquivo de estado com outro nome e deixa o caminho livre: é o começar do zero (CA-23c).
+
+    O estado antigo não é apagado. Sem arquivo no caminho o estado já é o vazio,
+    e não há o que arquivar: devolve `None`.
+    """
+    if not caminho.exists():
+        return None
+    return _renomear(caminho, SUFIXO_ARQUIVADO, agora or datetime.now())
+
+
 def _preservar_ilegivel(caminho: Path, agora: datetime) -> Path:
+    return _renomear(caminho, SUFIXO_ILEGIVEL, agora)
+
+
+def _renomear(caminho: Path, sufixo: str, agora: datetime) -> Path:
     carimbo = agora.strftime(FORMATO_DATA_ARQUIVO)
-    destino = caminho.with_name(f"{caminho.stem}.{SUFIXO_ILEGIVEL}-{carimbo}{caminho.suffix}")
+    destino = caminho.with_name(f"{caminho.stem}.{sufixo}-{carimbo}{caminho.suffix}")
     os.replace(caminho, destino)
     return destino

@@ -38,6 +38,9 @@ mcp_servers:
     env:
       ESTADO_PATH: "${ESTADO_PATH}"
       DESPENSA_XLSX: "${DESPENSA_XLSX}"
+      # Opcional: pasta do arquivo final do cardápio. Sem a variável no .env, o
+      # arquivo fica ao lado do estado (ADR 0007).
+      RESUMO_DIR: "${RESUMO_DIR}"
     # O servidor não tem recursos nem prompts; sem isto o Hermes mostraria ao
     # modelo quatro tools utilitárias a mais (ADR 0002).
     tools:
@@ -56,6 +59,12 @@ curator:
   enabled: false
 skills:
   write_approval: true
+
+# ADR 0007: a tela é para a Dona Maria. Os avisos e os rótulos de andamento do
+# Hermes saem em português, e o raciocínio do modelo, que vem em inglês, não aparece.
+display:
+  language: "pt"
+  show_reasoning: false
 
 # ADR 0005: busca e extração pelo Tavily, sem revezamento de provedor.
 web:

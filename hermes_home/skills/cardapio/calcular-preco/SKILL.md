@@ -7,7 +7,7 @@ license: MIT
 metadata:
   hermes:
     tags: [cardapio, cmv, preco, margem]
-    related_skills: [fechar-ingredientes]
+    related_skills: [fechar-ingredientes, resumir-cardapio]
 ---
 
 # Calcular o custo e o preço de um prato
@@ -34,9 +34,9 @@ Leva um prato que já está no cardápio até o preço de venda: confirma com a 
    - o custo do lote (`cmv_do_lote`, `conta_do_lote`) e o custo de cada porção (`cmv_por_porcao`, `conta_por_porcao`).
    Quando `origem` não for `despensa`, diga de onde veio: da compra deste prato ou da sobra da compra de outro. Quando houver `aproximacao`, diga que aquela quantidade é aproximada. Se `nota_de_arredondamento` vier preenchida, repasse.
 3. **O que é CMV.** Na primeira vez, explique: é o custo só dos ingredientes de uma porção. Depois pode chamar de "custo dos ingredientes".
-4. **O que a conta não tem.** Uma vez por conversa, conte o que está em `observacoes`: a conta não inclui embalagem, gás, entrega nem o tempo dela, e não desconta perdas no preparo. Não calcule esses custos.
+4. **O que a conta não tem.** Uma vez por conversa, conte o que está em `observacoes`: a conta não inclui embalagem, gás, entrega nem o tempo dela, e não desconta perdas no preparo. Não calcule esses custos. A tool manda esse aviso em toda resposta, e isso não é motivo para repetir: se você já contou nesta conversa, não conte de novo, a não ser que ela pergunte.
 5. **Preço mínimo.** Mostre `preco_minimo`: é o menor preço em que ela não perde dinheiro, porque a plataforma fica com 10% do que o cliente paga. Mostre a `conta_do_preco`.
-6. **Cenários.** Mostre os de `cenarios`, um por vez ou em lista curta. Para cada um: o `preco`, quanto a plataforma fica (`plataforma_fica`), quanto ela recebe (`ela_recebe`) e o `lucro`, com as contas ao lado. Explique a margem com `de_cada_10_reais`: "de cada R$ 10 que o cliente paga, R$ 3,00 ficam com a senhora".
+6. **Cenários.** Mostre os de `cenarios`, um por vez ou em lista curta. Todo cenário sai com os quatro valores juntos, já na primeira vez: o `preco`, quanto a plataforma fica (`plataforma_fica`), quanto ela recebe (`ela_recebe`) e o `lucro` ("a R$ 15,00: a plataforma fica com R$ 1,50, a senhora recebe R$ 13,50 e sobram R$ 4,50 depois dos ingredientes"). Só o preço e o lucro não bastam: sem a parte da plataforma, ela não vê por que o lucro não é o preço menos o custo. Explique a margem com `de_cada_10_reais`: "de cada R$ 10 que o cliente paga, R$ 3,00 ficam com a senhora".
 7. **Outro preço ou outra margem.** Se ela tiver um preço em mente ("e se eu vender a 18?") ou pedir outra margem, chame `calcular_preco` de novo com `precos` ou `margens`. Não faça a conta de cabeça.
 8. **A escolha.** Pergunte qual preço ela quer. Você pode dizer qual recomendaria e por quê; quem decide é ela. Quando ela disser, grave com `escolher_preco`, no mesmo turno, com o valor que ela disse, e confirme lendo `preco_escolhido`.
 9. **Prejuízo.** Se um cenário ou o preço escolhido vier com `alerta`, conte a ela quanto perde por porção e qual é o preço mínimo. Se ela mantiver, o preço fica gravado: a decisão é dela.
@@ -66,4 +66,5 @@ Leva um prato que já está no cardápio até o preço de venda: confirma com a 
 - Todo número mostrado saiu de `calcular_preco`, `confirmar_rendimento`, `escolher_preco` ou `consultar_estado`, sem conta feita por fora.
 - A conta foi mostrada ingrediente por ingrediente, e ela consegue refazer à mão.
 - O preço gravado é o que ela escolheu, no turno em que escolheu.
-- Ela ouviu, uma vez, o que a conta não inclui.
+- Ela ouviu, uma vez só, o que a conta não inclui.
+- Cada cenário mostrado trouxe o preço, a parte da plataforma, o que ela recebe e o lucro.
