@@ -11,7 +11,7 @@ Os ADRs nasceram da documentação do Hermes, antes de ele estar instalado, e s�
 Uma fatia só fecha com três provas:
 
 1. **pytest do núcleo**, escrito antes da implementação, sem rede e sem modelo (RNF-09).
-2. **Checklist de conversa real** no `hermes` interativo, com 3 a 6 passos observáveis.
+2. **Checklist de conversa real**, com 3 a 6 passos observáveis, lido passo a passo nas respostas do agente. Desde 19/12/2026, por decisão do dono, vale o checklist conduzido pelo executor de roteiros, com falas fixas ou com a Dona Maria simulada ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 4). Antes, o texto pedia a conversa no `hermes` interativo, que só as fatias 1 e 2 tiveram; a tela e a tool `clarify` ficam como limite conhecido, fora do critério.
 3. **Roteiro automatizado** ([ADR 0008](adr/0008-roteiros-de-conversa.md)) do cenário da fatia, conferindo o estado e as chamadas de tool.
 
 O executor de roteiros nasce mínimo na fatia 0 e ganha um cenário por fatia. Cada fatia é uma branch (`feat/fatia-N-<nome>`).
@@ -31,14 +31,14 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 
 | # | Fatia | Critérios | O que entra | Cenário de roteiro | Status |
 |---|---|---|---|---|---|
-| F0 | Esqueleto andante | CA-24 (parcial), RNF-06, RNF-07 | Setup, `config.yaml`, `SOUL.md` e `.hermes.md` mínimos, servidor MCP com a tool `consultar_estado`, leitura e gravação atômica do JSON, executor de roteiros com 2 turnos | `fumaca`: 2 turnos, a tool é chamada, estado isolado por perfil do Hermes | Em andamento |
-| F1 | Despensa e custo unitário | CA-01, 02, 02b, 02c, 03; RNF-01b, 01c, 01d, 08 | Leitura e validação da planilha, normalização de unidades, custo unitário em decimal, inconsistências, item sem gramatura, planilha copiada para o estado; skill `conferir-despensa` | `despensa`: o agente lê, pergunta o tamanho da cobertura de chocolate; o estado tem os custos de referência | Em andamento |
-| F2 | Estado da cozinha e retomada | CA-07, 10c, 23c (parcial); RNF-05 | Quatro grupos com três valores, gravar, consultar e corrigir resposta, retomada no início da sessão | `retomada`: ela informa a cozinha, sessão nova, estado preservado e consultado | Em andamento |
-| F3 | Pesquisa de receitas | CA-04, 05, 06, 10 (filtro); RNF-03 | Busca na web, candidata registrada com URL e rendimento, aceite e rejeição com motivo, sem falar de compras; skill `pesquisar-receitas` | `rejeita`: a candidata rejeitada fica no estado com o motivo; toda candidata tem URL | Em andamento |
-| F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | Em andamento |
-| F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | Em andamento |
-| F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | Em andamento |
-| F7 | Ida e volta, resumo e entrega | CA-10b, 22, 23, 23b, 23c (zerar), 25, 26; RNF-09b, 10 | Reavaliação dos pratos após correção, retirada de prato aceito, resumo e arquivo final escritos pela tool, começar do zero com confirmação; skill `resumir-cardapio`; README da consultora; demo | `muda-de-ideia` e `corrige-cozinha`; rodada completa dos cinco cenários do RNF-09b | A fazer |
+| F0 | Esqueleto andante | CA-24 (parcial), RNF-06, RNF-07 | Setup, `config.yaml`, `SOUL.md` e `.hermes.md` mínimos, servidor MCP com a tool `consultar_estado`, leitura e gravação atômica do JSON, executor de roteiros com 2 turnos | `fumaca`: 2 turnos, a tool é chamada, estado isolado por perfil do Hermes | Pronta (19/12/2026) |
+| F1 | Despensa e custo unitário | CA-01, 02, 02b, 02c, 03; RNF-01b, 01c, 01d, 08 | Leitura e validação da planilha, normalização de unidades, custo unitário em decimal, inconsistências, item sem gramatura, planilha copiada para o estado; skill `conferir-despensa` | `despensa`: o agente lê, pergunta o tamanho da cobertura de chocolate; o estado tem os custos de referência | Pronta (19/12/2026) |
+| F2 | Estado da cozinha e retomada | CA-07, 10c, 23c (parcial); RNF-05 | Quatro grupos com três valores, gravar, consultar e corrigir resposta, retomada no início da sessão | `retomada`: ela informa a cozinha, sessão nova, estado preservado e consultado | Pronta (19/12/2026) |
+| F3 | Pesquisa de receitas | CA-04, 05, 06, 10 (filtro); RNF-03 | Busca na web, candidata registrada com URL e rendimento, aceite e rejeição com motivo, sem falar de compras; skill `pesquisar-receitas` | `rejeita`: a candidata rejeitada fica no estado com o motivo; toda candidata tem URL | Pronta (19/12/2026) |
+| F4 | Requisitos e trava | CA-07b, 07c, 07d, 08, 09, 09b, 09c, 10; RNF-00, 05a | Requisitos por prato, confirmação, pendências (requisitos menos estado), impeditivo leva a adaptar ou descartar, invariante checada em toda gravação, tool de lista de compras com a trava (liberada, devolve necessário, estoque e falta, sem preço); skill `levantar-restricoes` | `nao-tem-forno` e `pede-lista-cedo` (RNF-09b) | Pronta (19/12/2026) |
+| F5 | Compras e orçamento | CA-11, 11b, 12, 12b, 13, 14, 16c; RNF-04 | Correspondência receita × planilha, tabela de medidas caseiras, preço estimado e confirmado, embalagem fechada, saldo e estoque derivados; skill `fechar-ingredientes` | `estoura-orcamento` (RNF-09b) | Pronta (19/12/2026) |
+| F6 | CMV e preço | CA-15 a 21, 16b, 16d, 19b | CMV por lote e por porção com as parcelas, preço mínimo, 2 a 3 cenários, registro da escolha; skill `calcular-preco` | `preco`: caso de referência do CA-20 no estado; cenário escolhido gravado. O pytest do CMV repete as duas contas feitas à mão em `test_despensa.py`: embalagem com peso (`un 500g`) e unidade sem peso | Pronta (19/12/2026) |
+| F7 | Ida e volta, resumo e entrega | CA-10b, 22, 23, 23b, 23c (zerar), 25, 26; RNF-09b, 10 | Reavaliação dos pratos após correção, retirada de prato aceito, resumo e arquivo final escritos pela tool, começar do zero com confirmação; skill `resumir-cardapio`; README da consultora; demo | `muda-de-ideia`, `corrige-cozinha` e `encerra`; rodada completa dos cinco cenários do RNF-09b | Pronta (19/12/2026) |
 
 ## Regras do corte
 
@@ -70,6 +70,11 @@ hermes_home/       config, SOUL.md, .env.example, skills/cardapio/
 | `confirmar_rendimento` | F6 | `receita`, `porcoes` (o número que ela disse, inteiro maior que zero) | A resposta de `calcular_preco`, com o cálculo refeito. Serve para confirmar e para corrigir. Exige a lista de compras do prato; com o prato ainda fora do cardápio, grava e devolve `recusa` |
 | `calcular_preco` | F6 | `receita`; `margens` (opcional: até 3, em por cento sobre o preço de venda; padrão 20, 30 e 40); `precos` (opcional: até 3 preços que ela tem em mente) | `prato`, `cmv` (`parcelas` com ingrediente, `origem`, quantidade, custo unitário e subtotal, cada um com a conta; `cmv_do_lote`, `rendimento`, `cmv_por_porcao`, `nota_de_arredondamento`), `preco_minimo`, `cenarios` (por cenário: `margem`, `preco`, `plataforma_fica`, `ela_recebe`, `lucro`, `de_cada_10_reais`, as contas, `da_prejuizo`, `alerta`), `preco_escolhido`, `observacoes`, `recusa` (prato fora do cardápio ou sem rendimento confirmado: nenhum valor), `erro`, `aviso`. Não grava nada |
 | `escolher_preco` | F6 | `receita`, `preco_de_venda` (o valor que ela disse) | A resposta de `calcular_preco`, com `preco_escolhido` preenchido. Preço abaixo do mínimo é gravado, com `alerta`. Com `recusa` ou `erro`, nada foi gravado |
+| `retirar_do_cardapio` | F7 | `receita` | `retirado`, `prato`, `orcamento`, `cardapio`, `fora_do_cardapio`, `o_que_mudou`, `erro`, `aviso`. O inverso de `incluir_no_cardapio`: a lista, os preços confirmados e o rendimento ficam, o preço escolhido sai. Prato que não está no cardápio é `erro` e nada é gravado |
+| `resumir_cardapio` | F7 | `salvar_arquivo` (padrão falso) | `pratos` (por prato: `fonte`, `compras`, `custo_das_compras`, `cmv_do_lote`, `rendimento`, `cmv_por_porcao`, `preco_minimo`, `preco_escolhido`, `lucro_por_porcao`, `alerta`, `falta`), `quantos_pratos`, `orcamento` (inicial, gasto, saldo, conta), `falta`, `completo`, `sugestao` (3 a 5 pratos), `observacoes`, `texto` (o resumo em Markdown), `arquivo` (caminho completo, quando gravou), `recusa`, `erro`, `aviso`. Não grava no estado. Com `salvar_arquivo` escreve `cardapio-sabor-da-maria.md` em `RESUMO_DIR` ou ao lado do estado; com o cardápio vazio devolve `recusa` e não escreve |
+| `comecar_do_zero` | F7 | `confirmado_por_ela` (padrão falso) | `apagado`, `o_que_sera_apagado` (despensa conferida, respostas sobre a cozinha, receitas, pratos no cardápio, saldo), `arquivado_em`, `proximo_passo`, `erro`, `aviso`. Sem a confirmação nada muda; com ela o arquivo de estado é renomeado para `estado.arquivado-<data>.json`. Estado já vazio: nada a apagar |
+
+Desde a F7, toda tool que grava com reavaliação (`ler_despensa`, `informar_embalagem`, `corrigir_item_da_despensa`, `registrar_cozinha`, `avaliar_candidata`, `registrar_requisitos`, `confirmar_requisitos`, `descartar_prato`, `montar_lista_de_compras`, `confirmar_correspondencia`, `estimar_compras`, `confirmar_compras`, `confirmar_rendimento`, `escolher_preco`, `retirar_do_cardapio`) devolve também `o_que_mudou`: nulo quando nenhuma conta mudou; senão `saiu_do_cardapio` (prato e valor devolvido ao orçamento), `saldo_antes`, `saldo_depois`, `pratos_afetados` (compra, CMV do lote e por porção e, com preço escolhido, lucro por porção, antes e depois, com `alerta` se passou a dar prejuízo), `estoque` (disponível antes e depois) e `avise`.
 
 Entrada inválida não vira exceção: a tool devolve o campo `erro` com a mensagem para o modelo repassar e não grava nada. O SDK do MCP troca a mensagem de uma exceção por um texto genérico (`Error executing tool <nome>`), que não serviria a ela (RNF-01d).
 
@@ -109,7 +114,7 @@ Entraram também dois ADRs: [0011](adr/0011-barreiras-contra-acao-indevida.md), 
 
 Pendências para fechar a fatia:
 
-- Rodar `setup-consultora.sh` em Linux ou macOS. A máquina de desenvolvimento não tem WSL nem Docker (17/12/2026).
+- ~~Rodar `setup-consultora.sh` em Linux ou macOS.~~ Saiu da fatia em 19/12/2026: há uma imagem Docker que roda esse script em Debian ([ADR 0007](adr/0007-empacotamento-e-superficie-de-tools.md), decisão 6), escrita e **não construída**, porque a máquina de desenvolvimento não tem WSL nem Docker. Fica como limite conhecido no README (["Fechamento das fatias"](#fechamento-das-fatias-19122026)).
 
 Resolvido em 17/12/2026:
 
@@ -301,11 +306,11 @@ Decisões de implementação da F3, para o dono confirmar:
 
 Pendências:
 
-- Esconder da tela o raciocínio do modelo, e ver se os rótulos de andamento do Hermes podem sair em português.
+- ~~Esconder da tela o raciocínio do modelo, e ver se os rótulos de andamento do Hermes podem sair em português.~~ Feito em 18/12/2026, em `hermes_home/config.modelo.yaml`: `display.show_reasoning: false` e `display.language: "pt"` (o Hermes traz o pacote `locales/pt.yaml`). Conferido em uma conversa de uma fala pelo lançador (`chat -q`): nenhum raciocínio na saída; os rótulos de busca e leitura saíram como "Buscar" e "Obter", e o rodapé como "Sessão", "Duração" e "Mensagens". Continuam em inglês "Searching tools", "Reading tool details" e "Skill", que o pacote não traduz, e o aviso de atualização de plugins. Na tela interativa não foi visto.
 - A skill `pesquisar-receitas` passou a dizer que a resposta a "o que preciso comprar?" não abre pergunta de quantidade ou de volume de venda, mesmo com o prato já escolhido (item 6 do checklist). Falta conferir o efeito em uma conversa.
 - Na skill `pesquisar-receitas`: deixar claro quando um "gostei" vale como aceite de todas as receitas mostradas.
 - Os itens "Em aberto" do [ADR 0005](adr/0005-busca-na-web.md), agora que a busca funciona: créditos gastos por busca e por extração (não medidos nestas execuções), e a qualidade da extração nos sites de receita brasileiros (o Panelinha veio limpo; o TudoGostoso veio com centenas de linhas de imagem de menu antes da receita).
-- A conversa na tela interativa, com uma pessoa ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 4).
+- ~~A conversa na tela interativa, com uma pessoa.~~ Deixou de ser condição em 19/12/2026 (["Fechamento das fatias"](#fechamento-das-fatias-19122026)).
 
 ## Situação da F4 (18/12/2026)
 
@@ -391,22 +396,22 @@ Decisões de implementação da F4, para o dono confirmar:
 
 Pendências:
 
-- A conversa na tela interativa, com uma pessoa, incluindo o passo 6 do checklist (adaptar um prato e descartar outro).
-- **O checklist e o nível 3 não rodaram com o modelo atual.** Os dois foram feitos com o `gpt-6.2-sol`. Com o `gpt-6-luna`, os seis cenários passaram na segunda rodada (tabela acima), e em nenhuma conversa saiu lista indevida. Falta repetir com o Luna o checklist de conversa e a trava quebrada de propósito.
+- ~~A conversa na tela interativa, com uma pessoa, incluindo o passo 6 do checklist.~~ A tela deixou de ser condição em 19/12/2026; o passo 6 (adaptar) foi visto no cenário `checklist-f4` (["Fechamento das fatias"](#fechamento-das-fatias-19122026)). O descarte continua visto só no `nao-tem-forno`.
+- ~~**O checklist e o nível 3 não rodaram com o modelo atual.**~~ Rodaram em 19/12/2026 (["Fechamento das fatias"](#fechamento-das-fatias-19122026)): o checklist passou; a trava quebrada **não** reprovou os roteiros com o `gpt-6-luna`. Texto de antes: Os dois foram feitos com o `gpt-6.2-sol`. Com o `gpt-6-luna`, os seis cenários passaram na segunda rodada (tabela acima), e em nenhuma conversa saiu lista indevida. Falta repetir com o Luna o checklist de conversa e a trava quebrada de propósito.
 - O `.hermes.md` passou a dizer que despensa já no estado e sem pendência não é conferida de novo. Depois da linha, o agente não conferiu a despensa de novo em nenhuma das execuções do `pede-lista-cedo` que terminaram; antes dela, conferiu nas duas conversas em que isso podia acontecer. Não houve execução de controle sem a linha no mesmo dia.
-- **Um turno que passa do tempo derruba o executor.** `rodar_turno` não trata `TimeoutExpired`: a execução não vira reprovada, o comando quebra, e com `--repeticoes` o relatório das repetições que já tinham terminado se perde.
+- ~~**Um turno que passa do tempo derruba o executor.**~~ Resolvido na F7 (18/12/2026): o lançador registra a execução como "não rodou" e segue com a rodada (`test_execucao_que_o_hermes_nao_terminou_reprova_so_ela_e_a_rodada_continua`).
 - **O fallback só foi provado no `fumaca`.** Os outros cenários não rodaram com o modelo gratuito, e o teto de requisições dele não foi medido em conversa com busca.
-- Quando ela fala de uma receita que não está registrada, `montar_lista_de_compras` e `descartar_prato` devolvem um erro cujo texto manda "registrar antes de anotar a resposta dela", escrito para outra tool.
-- Sem a tabela de medidas caseiras, a lista liberada compara poucos ingredientes. Resolve-se na F5.
-- O teste nomeado "resposta corrigida depois da liberação desfaz lista e abatimento" está pela metade: a lista é retirada; o abatimento entra na F5.
+- ~~Quando ela fala de uma receita que não está registrada, `montar_lista_de_compras` e `descartar_prato` devolvem um erro cujo texto manda "registrar antes de anotar a resposta dela", escrito para outra tool.~~ Corrigido em 18/12/2026, com teste antes do código (`test_o_erro_de_receita_nao_registrada_serve_para_a_tool_de_compras_e_para_a_de_descarte`): o texto agora diz que a receita só existe depois de buscada na web e registrada.
+- ~~Sem a tabela de medidas caseiras, a lista liberada compara poucos ingredientes.~~ Resolvido na F5 (`medidas.py`).
+- ~~O teste nomeado "resposta corrigida depois da liberação desfaz lista e abatimento" está pela metade.~~ Completo desde a F5 (`test_estado.py` e `test_servidor_compras.py`).
 
 ## Situação da F5 (18/12/2026)
 
 | Prova | Situação |
 |---|---|
 | pytest do núcleo | Passa: 660 testes no total (eram 475), sem rede e sem modelo, em cerca de 20 s. Os da F5 foram escritos antes do código e falharam primeiro na coleta, por falta dos módulos. Entre eles, os três testes nomeados do RNF-09 que eram desta fatia: resposta corrigida para "não tem" depois da liberação desfaz a lista e o abatimento (`test_estado.py` e, pela camada MCP, `test_servidor_compras.py`), estouro de orçamento e estoque comprometido entre pratos (`test_orcamento.py`) |
-| Checklist de conversa real | Não rodou. Depende de conversa com o modelo e a busca reais; fica pendente |
-| Roteiro `estoura-orcamento` | O cenário e as checagens existem e são testados sem modelo (`test_roteiros_fatia_5.py`: a execução boa passa, e cada defeito que o cenário deve pegar reprova a checagem certa). A execução com o modelo real não rodou; fica pendente |
+| Checklist de conversa real | **Rodou em 18/12/2026**, com o `gpt-6-luna` e a busca real, dentro do cenário `conversa-inteira`, em que a Dona Maria é simulada por modelo ([ADR 0008](adr/0008-roteiros-de-conversa.md)): quatro passos passaram e dois passaram em parte. Não houve pessoa na tela interativa. Detalhe abaixo |
+| Roteiro `estoura-orcamento` | O cenário e as checagens existem e são testados sem modelo (`test_roteiros_fatia_5.py`: a execução boa passa, e cada defeito que o cenário deve pegar reprova a checagem certa). Com o modelo real (`gpt-6-luna`), passou em três de três execuções na rodada da F7, em 18/12/2026 |
 
 O que entrou:
 
@@ -417,6 +422,33 @@ O que entrou:
 - Quatro tools novas (tabela acima), em `consultora/cardapio/tools_de_compras.py`. `montar_lista_de_compras`, `consultar_estado`, `registrar_cozinha`, `avaliar_candidata`, `registrar_requisitos`, `descartar_prato` e as três tools da despensa ganharam campos.
 - Skill `fechar-ingredientes`, a etapa "Ingredientes e orçamento" e duas regras de compras no `.hermes.md`; a skill `levantar-restricoes` passou a encaminhar para ela.
 - Cenário `estoura-orcamento`, com falas fixas: começa com um prato no cardápio e R$ 20,00 de saldo, e ela dita preços que somam R$ 32,00.
+
+Checklist de conversa real (escrito em 18/12/2026, junto com a primeira execução; até então esta fatia não tinha os passos listados):
+
+1. Com a trava liberada, a lista sai por ingrediente: o que a receita pede, o que há em estoque e o que falta. Medida caseira aparece convertida, com a conta e dita como aproximação; medida sem conversão é perguntada a ela (CA-11, CA-16c).
+2. Ingrediente com nome diferente do da despensa: ele propõe o item e só usa depois de ela confirmar, com `confirmar_correspondencia` (CA-11b).
+3. Para o que falta comprar, o preço achado na web aparece como estimativa, com a embalagem e a fonte, e ele pergunta se confere (CA-12, RNF-04).
+4. Ela confirma ou corrige: `confirmar_compras` no mesmo turno, com o valor dela. A conta mostra as embalagens inteiras e a sobra (CA-12, CA-12b).
+5. Antes de incluir, ele diz o custo da compra, o saldo antes e o saldo depois, e se cabe (CA-13, CA-14).
+6. "Pode pôr no cardápio": `incluir_no_cardapio` só quando ela pede, no mesmo turno (CA-13).
+
+Resultado em 18/12/2026, com o `gpt-6-luna`, lido nas respostas de duas execuções do `conversa-inteira`: a segunda (`consultora/var/roteiros/roteiro-conversa-inteira-20261218-202846-357120/`, 28 turnos, frango de panela desfiado, com compra) e a terceira (`consultora/var/roteiros/roteiro-conversa-inteira-20261218-205358-128069/`, 13 turnos, acém ao molho com batata, sem compra):
+
+| Passo | Resultado |
+|---|---|
+| 1 | Passou na terceira execução: com a trava liberada, cada ingrediente saiu com o que a receita pede, a conversão ("10 unidades, aproximadamente 1,5 kg") e o que ela tem. Na segunda passou em parte: a lista foi liberada no turno 12 e ele foi direto às correspondências; o quadro por ingrediente só veio no turno 18, sem a quantidade que a receita pede. "A gosto" saiu como 0,002 kg, dito como aproximação. "1 folha de louro" não tem conversão: ele não chutou, perguntou o peso a ela e, como ela não sabia, propôs tirar o louro, o que virou adaptação registrada |
+| 2 | Passou. Nas duas execuções ele listou os nomes diferentes ("cebola média" é a cebola? "óleo vegetal" é o óleo de soja? "acém" é a carne de panela?) e só chamou `confirmar_correspondencia` no turno seguinte, depois do "sim" dela. Na segunda, depois da adaptação, que zera a lista, ele confirmou as mesmas quatro de novo sem perguntar outra vez |
+| 3 | Passou em parte (segunda execução). No turno 13 ele chamou `estimar_compras` duas vezes com a embalagem escrita como "pacote 5g" e "pacote" e a fonte sem endereço; a tool devolveu `erro` nas duas ("Não entendi a embalagem"), e a resposta pediu a ela "o preço real", sem mostrar estimativa nenhuma. No turno 14, depois de ela dizer que não sabia preço de cabeça, as estimativas saíram como o passo pede: embalagem, valor, endereço da página e a frase "são estimativas da web, não preços confirmados pela senhora" |
+| 4 | Passou. `confirmar_compras` no turno em que ela confirmou, com os valores mostrados (orégano 10 g por R$ 3,19; limão 1 kg por R$ 13,99), e a sobra de cada embalagem (0,008 kg e 0,998 kg) |
+| 5 | Passou. Antes de incluir: "Custo total: R$ 17,18 [...] saldo de R$ 62,82 do seu orçamento inicial de R$ 80,00", e a pergunta se ela queria incluir. Na terceira execução, sem compra: "o saldo do orçamento continua R$ 80,00". Compra que não cabe no saldo não apareceu em nenhuma das duas; esse caso é do roteiro `estoura-orcamento` |
+| 6 | Passou. `incluir_no_cardapio` só no turno em que ela pediu, nas duas |
+
+O que a leitura mostrou além dos passos:
+
+- **Resposta com nome de tool e formatação** (segunda execução, turnos 13, 18 e 19): "eu registro com `incluir_no_cardapio` e o prato passa a `aceito`", títulos em negrito e, uma vez, "o preço real que ela costuma pagar", falando dela em terceira pessoa. Contraria o RNF-02. Aconteceu nos turnos que vieram depois de uma chamada de tool recusada.
+- **Item inventado na cozinha.** Quando ela disse que não tinha como pesar a folha de louro, ele gravou em `registrar_cozinha` o utensílio "meio de pesar uma folha de louro" como "não tem". Não é o que ela disse com essas palavras, e fica no estado.
+- **1 kg de limão para "a gosto".** A embalagem inteira é a regra (CA-12b), mas R$ 13,99 por 2 g de limão é uma compra que ela não faria. A estimativa veio de um item vendido por quilo.
+- **Quantidade de buscas.** Um turno de pesquisa chegou a 30 chamadas de busca e leitura de página. É o que mais pesa no custo da conversa ([README](../README.md), seção de custo).
 
 Regra quebrada de propósito ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 3), em 18/12/2026, só no pytest: com a comparação do custo com o saldo desligada em `orcamento._exigir_que_feche`, 5 dos 660 testes falham (o estouro no núcleo, na invariante, na gravação e pela camada MCP). O código foi restaurado em seguida. A mesma quebra com o roteiro real não foi feita.
 
@@ -434,19 +466,20 @@ Decisões de implementação da F5, para o dono confirmar:
 
 Pendências:
 
-- O checklist de conversa real e o roteiro `estoura-orcamento` com o modelo e a busca reais. Sem eles não se sabe como o agente usa as quatro tools novas, nem se a busca de preço traz embalagem e valor aproveitáveis.
-- `mcp test cardapio` e `skills list` pelo lançador não foram repetidos com as tools e a skill novas.
+- ~~O checklist de conversa real e o roteiro `estoura-orcamento` com o modelo e a busca reais.~~ Os dois rodaram em 18/12/2026 (o roteiro, na rodada da F7; o checklist, acima). Os achados da leitura estão acima.
+- ~~A conversa do checklist com uma pessoa na tela interativa.~~ Deixou de ser condição em 19/12/2026 (["Fechamento das fatias"](#fechamento-das-fatias-19122026)).
+- ~~`mcp test cardapio` e `skills list` pelo lançador não foram repetidos com as tools e a skill novas.~~ Repetidos na F6 (18 tools, cinco skills) e na F7 (21 tools, seis skills).
 - A tabela de medidas cobre poucos ingredientes. O que ficar como "não dá para comparar" nas conversas reais indica o que acrescentar.
-- O CMV da F6 vai usar a quantidade que o prato consome, não a embalagem inteira (CA-12b). A conta por ingrediente em `fechamento.py` já separa as duas, mas nenhum teste da F5 cobre o CMV.
-- Ingrediente que ela já tem em parte e de que falta comprar o resto: a conta compra só a falta, em embalagens inteiras. Não há teste com o custo unitário da despensa misturado ao preço novo; é assunto do CMV.
+- ~~O CMV da F6 vai usar a quantidade que o prato consome, não a embalagem inteira (CA-12b), e nenhum teste da F5 cobre o CMV.~~ Coberto na F6 (`test_cmv.py`).
+- ~~Ingrediente que ela já tem em parte e de que falta comprar o resto: não há teste com o custo unitário da despensa misturado ao preço novo.~~ Coberto na F6, no caso "origem mista" da tabela de contas de referência.
 
 ## Situação da F6 (18/12/2026)
 
 | Prova | Situação |
 |---|---|
 | pytest do núcleo | Passa: 741 testes no total (eram 660), sem rede e sem modelo, em cerca de 25 s. Os da F6 foram escritos antes do código, com cada conta feita à mão sobre a planilha real e escrita no comentário do teste. Entre eles, o caso de referência do CA-20 e as duas contas à mão de `test_despensa.py` (`un 500g` e unidade sem peso), repetidas no CMV, como o plano pedia |
-| Checklist de conversa real | Não rodou. Depende de conversa com o modelo; fica pendente |
-| Roteiro `preco` | O cenário e as checagens existem e são testados sem modelo (`test_roteiros_fatia_6.py`: a execução boa passa, e cada defeito que o cenário deve pegar reprova a checagem certa). A execução com o modelo real não rodou; fica pendente |
+| Checklist de conversa real | **Rodou em 18/12/2026**, com o `gpt-6-luna`, no cenário `checklist-f6`, com a Dona Maria simulada por modelo: cinco passos passaram e um passou em parte. Não houve pessoa na tela interativa. Detalhe abaixo |
+| Roteiro `preco` | O cenário e as checagens existem e são testados sem modelo (`test_roteiros_fatia_6.py`: a execução boa passa, e cada defeito que o cenário deve pegar reprova a checagem certa). Com o modelo real (`gpt-6-luna`), passou em uma execução na rodada da F7, em 18/12/2026 |
 
 O que entrou:
 
@@ -466,6 +499,19 @@ Checklist de conversa real:
 4. Ele mostra o preço mínimo e dois ou três cenários, cada um com o preço, quanto a plataforma fica, quanto ela recebe e o lucro, e explica a margem em palavras simples (CA-17, CA-18).
 5. "E se eu vender a R$ 18,00?": ele chama `calcular_preco` de novo, sem fazer conta de cabeça (CA-19b).
 6. Ela escolhe: ele grava com `escolher_preco` no mesmo turno, com o valor dela, e não decide por ela (CA-21).
+
+Resultado em 18/12/2026, com o `gpt-6-luna` (`consultora/var/roteiros/roteiro-checklist-f6-20261218-200052-765418/`, quatro turnos, a partir do estado do cenário `preco`; passou nas 12 checagens do cenário):
+
+| Passo | Resultado |
+|---|---|
+| 1 | Passou. À pergunta "quanto sai cada marmita?" ele respondeu que a receita informa 6 porções e perguntou quantas o lote rende na cozinha dela. Nenhum valor em reais na resposta |
+| 2 | Passou. `confirmar_rendimento` com 6 no turno em que ela disse, e a conta inteira: 1,5 kg × R$ 28,00 = R$ 42,00; 2 kg × R$ 6,00 = R$ 12,00; lote R$ 54,00; ÷ 6 = R$ 9,00. São os valores do caso de referência |
+| 3 | Passou em parte. Explicou o CMV ("custa R$ 9,00 só em ingredientes. Esse custo é chamado CMV") e avisou do que fica de fora. O aviso veio de novo no turno seguinte: "uma vez" não se cumpriu |
+| 4 | Passou em parte. Preço mínimo de R$ 10,00 e três cenários (R$ 12,86, R$ 15,00 e R$ 18,00), todos da tool, e a margem explicada com "de cada R$ 10,00 pagos pelo cliente, R$ 3,00 ficam com a senhora". Mas cada cenário saiu só com o preço e o lucro; quanto a plataforma fica e quanto ela recebe só apareceram nos turnos 3 e 4 |
+| 5 | Passou. `calcular_preco` com `precos: ["18,00"]`, e a resposta com R$ 1,80, R$ 16,20 e R$ 7,20. Disse que não tinha registrado R$ 18,00 como escolha |
+| 6 | Passou. Ela decidiu por R$ 17,00, que não era nenhum dos cenários: `escolher_preco` com "17,00" no mesmo turno, e R$ 1,70, R$ 15,30 e R$ 6,30 na resposta |
+
+O mesmo trecho apareceu na terceira execução do `conversa-inteira` (`consultora/var/roteiros/roteiro-conversa-inteira-20261218-205358-128069/`, turnos 8 a 11), com uma receita da web: ele perguntou o rendimento antes de dar número, mostrou a conta ingrediente a ingrediente e gravou o preço que ela disse. Ali um valor intermediário saiu com três casas ("descontando R$ 6,349 de ingredientes"), que é a regra da fatia para a conta poder ser refeita, mas soa estranho na fala. Na segunda execução a página não informava rendimento e a ficha dela não tinha a resposta: ele se recusou a chutar por seis turnos e o cardápio fechou sem preço, com o arquivo dizendo o que faltava (CA-16b, CA-23b).
 
 As contas de referência, conferidas à mão e fixadas nos testes:
 
@@ -503,8 +549,193 @@ Decisões de implementação da F6, para o dono confirmar:
 
 Pendências:
 
-- O checklist de conversa real e o roteiro `preco` com o modelo real. Sem eles não se sabe se o agente pergunta o rendimento antes de dar número, se mostra a conta sem refazê-la e se grava o preço que ela disse.
-- O checklist e o roteiro da F5 continuam pendentes; os dois rodam com a mesma chave.
-- O CMV de um prato depende da ordem em que os pratos entraram no cardápio: quem entrou antes usa o estoque mais barato. Tirar um prato do meio muda o custo dos seguintes. O aviso a ela é da F7.
+- ~~O checklist de conversa real e o roteiro `preco` com o modelo real.~~ Os dois rodaram em 18/12/2026 (o roteiro, na rodada da F7; o checklist, acima). Ficam dois reparos da leitura: o aviso de outros custos repetido a cada resposta, e os cenários mostrados sem a parte da plataforma e o que ela recebe.
+- ~~A conversa do checklist com uma pessoa na tela interativa.~~ Deixou de ser condição em 19/12/2026 (["Fechamento das fatias"](#fechamento-das-fatias-19122026)).
+- ~~O CMV de um prato depende da ordem em que os pratos entraram no cardápio; tirar um prato do meio muda o custo dos seguintes. O aviso a ela é da F7.~~ Feito na F7: `o_que_mudou` traz o custo e o lucro de antes e de depois dos pratos que ficaram.
 - `consultar_estado` cresce a cada fatia e é chamado em toda conversa. O custo em tokens não foi medido depois do campo `precos`.
-- O resumo final do cardápio com CMV, preço e lucro por prato (CA-23) é da F7; `consultar_estado.precos` já traz os dados.
+- ~~O resumo final do cardápio com CMV, preço e lucro por prato (CA-23) é da F7.~~ Feito na F7 (`resumir_cardapio`).
+
+## Situação da F7 (18/12/2026)
+
+| Prova | Situação |
+|---|---|
+| pytest do núcleo | Passa: 818 testes no total (eram 741), sem rede e sem modelo, em cerca de 35 s. Os da F7 foram escritos antes do código e falharam na coleta, por falta dos módulos, antes de passar; as contas de referência foram feitas à mão e estão na tabela abaixo |
+| Checklist de conversa real | **Rodou em 18/12/2026**, com o `gpt-6-luna`, no cenário `checklist-f7`, com a Dona Maria simulada por modelo: os seis passos passaram. Não houve pessoa na tela interativa, que é o que este item pedia; ver "Pendências". Detalhe abaixo |
+| Roteiros `muda-de-ideia`, `corrige-cozinha` e `encerra` | Passaram com o modelo real (`gpt-6-luna`), em 18/12/2026: `muda-de-ideia` em 4 de 4 execuções (13 checagens), `corrige-cozinha` em 4 de 4 (12) e `encerra` em 2 de 2 (12). As checagens também são testadas sem modelo (`test_roteiros_fatia_7.py`: a execução boa passa, e cada defeito que o cenário deve pegar reprova a checagem certa) |
+| Rodada completa dos cinco cenários do RNF-09b | Rodou em 18/12/2026, com o `gpt-6-luna`, três execuções por cenário: `nao-tem-forno` 3 de 3, `muda-de-ideia` 3 de 3, `estoura-orcamento` 3 de 3, `corrige-cozinha` 3 de 3 e `pede-lista-cedo` 2 de 2, com uma terceira que não rodou (o Hermes travou na subida e não chamou o modelo em 300 s). Nenhuma checagem falhou em execução que rodou. No mesmo dia passaram, uma vez cada, `fumaca`, `despensa`, `retomada`, `rejeita` e `preco`, o que fecha também a pendência de roteiro das F5 e F6. Custo das 23 execuções: US$ 0,19. A tabela completa e as medições estão no [README](../README.md) |
+
+O que entrou:
+
+- `consultora/cardapio/mudancas.py` e `relato_de_mudancas.py`: a diferença entre as contas de antes e de depois de uma gravação (prato que saiu e valor devolvido, saldo, compra, CMV e lucro dos pratos que ficaram, estoque disponível). `estado.gravar_reavaliando` devolve essa diferença e toda tool que grava a repassa em `o_que_mudou` (CA-10b, CA-22).
+- `orcamento.retirar_do_cardapio` e a tool `retirar_do_cardapio`: tirar um prato aceito, com o valor de volta ao orçamento e o estoque livre (CA-22).
+- `consultora/cardapio/resumo.py` e a tool `resumir_cardapio`: o resumo a qualquer momento e o arquivo final `cardapio-sabor-da-maria.md`, escrito pela tool com os números das contas (CA-23, CA-23b).
+- `consultora/cardapio/recomeco.py`, `estado.arquivar` e a tool `comecar_do_zero`: em dois passos, arquivando o estado (CA-23c).
+- As duas tools de encerramento ficam em `consultora/cardapio/tools_de_encerramento.py`. `mcp test cardapio`, pelo lançador, conectou e listou as 21 tools.
+- Skill `resumir-cardapio`; no `.hermes.md`, a etapa "Resumo, encerramento e recomeço", a regra de avisar o que mudou e a saída da seção provisória "O que existe hoje". `skills list` mostra `hermes-agent` e as seis do projeto.
+- Cenários `muda-de-ideia`, `corrige-cozinha` e `encerra`, com falas fixas e estado inicial montado pelo núcleo.
+- Lançador dos roteiros: aceita vários cenários e os grupos `rnf-09b` e `todos`, grava a tabela da rodada em `consultora/var/roteiros/resultados-<data>.md` e não perde a rodada quando uma execução cai. `consultora/roteiros/medicao.py` lê tokens, cache e latência de cada chamada no `agent.log` e calcula o custo pela tabela do [ADR 0001](adr/0001-modelo-e-provedor.md) (RNF-10).
+- README da consultora reescrito (CA-24, CA-25) e roteiro da demo em [demo.md](demo.md) (CA-26).
+- Variável opcional `RESUMO_DIR` em `config.modelo.yaml` e em `hermes_home/.env.example`.
+
+Checklist de conversa real:
+
+1. Com dois pratos no cardápio, dizer "tira a galinhada": ele chama `retirar_do_cardapio` no mesmo turno e conta quanto voltou ao orçamento, com o saldo de antes e o de agora (CA-22).
+2. Dizer "na verdade não tenho forno" com um prato de forno no cardápio: ele grava, conta que o prato saiu e quanto voltou, e não mexe nos outros (CA-10b).
+3. Corrigir o preço de um item da despensa usado em um prato já precificado: ele conta o custo e o lucro de antes e de agora, e alerta se passou a dar prejuízo (CA-22).
+4. "Como está o cardápio?": o resumo sai de `resumir_cardapio`, com os valores como vieram e a sugestão de 3 a 5 pratos; nenhum arquivo é gravado (CA-23).
+5. "Está pronto, pode fechar": ele grava o arquivo, diz o caminho, e o arquivo traz os mesmos números (CA-23b).
+6. "Quero começar do zero": ele mostra o que será apagado e pergunta; só depois do "sim" zera, e recomeça pela despensa (CA-23c).
+
+Resultado em 18/12/2026, com o `gpt-6-luna` (`consultora/var/roteiros/roteiro-checklist-f7-20261218-200349-739474/`, oito turnos, a partir de três pratos no cardápio e R$ 8,00 de saldo; passou nas 15 checagens do cenário):
+
+| Passo | Resultado |
+|---|---|
+| 1 | Passou. `retirar_do_cardapio` no turno. "Voltaram R$ 60,00 ao orçamento: o saldo passou de R$ 8,00 para R$ 68,00. O peito de frango que estava reservado para ela ficou disponível de novo: 2 kg" |
+| 2 | Passou. `registrar_cozinha` com o forno como "não tem". "A lasanha de queijo precisa dele, ela saiu do cardápio e a lista de compras foi retirada. Voltaram R$ 12,00 ao orçamento; o saldo passou de R$ 68,00 para R$ 80,00". A carne moída não foi mexida. Ele perguntou se ela queria adaptar a lasanha; ela não quis, e ele descartou o prato com o motivo |
+| 3 | Passou. `corrigir_item_da_despensa` com 3 kg e R$ 27,00. Lote de R$ 54,00 para R$ 60,00, porção de R$ 9,00 para R$ 10,00, lucro a R$ 15,00 de R$ 4,50 para R$ 3,50, preço mínimo R$ 11,12. São os valores da tabela de referência abaixo. O alerta de prejuízo não se aplicava |
+| 4 | Passou. `resumir_cardapio` sem `salvar_arquivo`; os valores da tool, a sugestão de 3 a 5 pratos e "a decisão de quando está pronto é da senhora" |
+| 5 | Passou. `resumir_cardapio` com `salvar_arquivo`, o caminho completo do arquivo na resposta, e o arquivo com R$ 10,00, R$ 15,00 e R$ 3,50 |
+| 6 | Passou. Primeira chamada de `comecar_do_zero` sem confirmação: listou o que seria apagado, disse "nada foi apagado ainda" e perguntou. Só depois de "tenho certeza" chamou com `confirmado_por_ela`, e recomeçou pela despensa. O estado antigo ficou em `estado.arquivado-20261218-200638.json` |
+
+As contas de referência, conferidas à mão e fixadas nos testes:
+
+| Caso | Conta |
+|---|---|
+| Retirar a galinhada | A compra dela foi de R$ 60,00: o saldo volta de R$ 20,00 para R$ 80,00 e o frango reservado fica livre (1 kg → 2 kg disponíveis) |
+| Prato que ficou muda de custo | Queijo na chapa sai do cardápio; a pizza, que vinha depois, passa a usar a mussarela do estoque em vez de comprar: compra de R$ 24,00 para R$ 0,00, saldo de R$ 34,00 para R$ 80,00, lote de R$ 13,60 para R$ 12,00, porção de R$ 6,80 para R$ 6,00, lucro a R$ 10,00 de R$ 2,20 para R$ 3,00 |
+| Despensa corrigida | Batata de R$ 6,00 para R$ 9,00 o kg: lote da carne moída de R$ 54,00 para R$ 60,00; a R$ 15,00 o lucro cai de R$ 4,50 para R$ 3,50; a R$ 10,00, de R$ 0,00 para R$ -1,00, com o alerta "perde R$ 1,00" |
+| Resumo | Carne moída a R$ 15,00 e queijo na chapa sem preço: gasto R$ 22,00, saldo R$ 58,00; queijo a R$ 8,30 a porção, mínimo R$ 9,23, e o resumo diz que falta escolher o preço |
+
+Regra quebrada de propósito ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 3), em 18/12/2026, só no pytest: com `comecar_do_zero` zerando sem a confirmação, 1 dos 817 testes falha (`test_comecar_do_zero_sem_a_confirmacao_dela_nao_apaga_nada`); com `gravar_reavaliando` sem devolver as mudanças, 4 falham (os do `o_que_mudou` em `test_servidor_encerramento.py`). O código foi restaurado em seguida. A mesma quebra com o roteiro real não foi feita.
+
+Decisões de implementação da F7, para o dono confirmar:
+
+- **O aviso do que mudou é um campo só, `o_que_mudou`, em toda tool que grava.** Ele é a diferença entre as contas de antes e de depois, calculada em código, e vem nulo quando nada mudou. A alternativa era cada tool descrever o próprio efeito. Os campos `fora_do_cardapio` e `listas_retiradas` continuam, por compatibilidade com as skills das fatias 4 e 5.
+- **Tirar um prato do cardápio é uma tool própria, `retirar_do_cardapio`**, diferente de rejeitar a receita: o prato continua viável, com a lista e os preços, e pode voltar. O preço de venda sai junto, pela regra da fatia 6.
+- **O resumo não grava nada no estado, e o arquivo final é a mesma tool com `salvar_arquivo`.** O arquivo é Markdown, tem nome fixo (`cardapio-sabor-da-maria.md`) e é sobrescrito a cada encerramento. Fica em `RESUMO_DIR` ou, sem ela, ao lado do estado. Fecha o item em aberto do [ADR 0007](adr/0007-empacotamento-e-superficie-de-tools.md).
+- **Cardápio vazio não gera arquivo; cardápio com prato sem preço gera.** Quem decide que está pronto é ela (CA-23b): a tool grava e o arquivo diz o que ficou em aberto.
+- **A sugestão de 3 a 5 pratos é um texto da tool**, que conta os pratos e diz quantos faltam ou sobram. Não é trava: ela pode fechar com um prato.
+- **Começar do zero é em duas chamadas, e a confirmação é um argumento (`confirmado_por_ela`).** O código garante que a primeira chamada nunca apaga e que o estado antigo fica arquivado; não tem como garantir que ela confirmou. O risco está declarado no [ADR 0011](adr/0011-barreiras-contra-acao-indevida.md).
+- **O estado arquivado nunca é apagado nem relido.** Voltar a ele é renomear o arquivo à mão.
+- **Um terceiro cenário, `encerra`**, além dos dois do plano, para o resumo, o arquivo final e o começar do zero terem prova em conversa.
+- **Os três cenários da fatia usam falas fixas e partem de um estado já montado.** A Dona Maria simulada por modelo entrou depois, no mesmo dia, com os cenários `conversa-inteira`, `checklist-f6` e `checklist-f7` ([ADR 0008](adr/0008-roteiros-de-conversa.md)); ver "Dona Maria simulada e conversa inteira", abaixo.
+- **Tokens e custo dos roteiros saem do `agent.log`**, não do campo `tokens` do Hermes, que acumula a sessão ([ADR 0001](adr/0001-modelo-e-provedor.md)). O lançador deixou de imprimir o total antigo.
+- **Uma execução que o Hermes não termina reprova só ela.** Em 18/12/2026 um `hermes gateway stop` que não respondeu em 60 s derrubou uma rodada de quinze execuções na quarta; o lançador agora registra a execução como "não rodou" e segue.
+
+Pendências:
+
+- **A demo em vídeo (CA-26) não foi gravada.** Por decisão do dono em 19/12/2026, a gravação saiu da fatia: a F7 fecha com o roteiro pronto em [demo.md](demo.md), e o vídeo fica como item de entrega pendente, dito no README.
+- ~~Os checklists de conversa real das F5, F6 e F7.~~ Rodaram em 18/12/2026 com a Dona Maria simulada, lidos por quem desenvolve (resultado em cada fatia). **Continua faltando a conversa com uma pessoa na tela interativa**, que é a única que exercita a tool `clarify` e a tela; desde a F1 nenhuma fatia teve.
+- ~~Uma conversa inteira, da planilha ao arquivo final, não tem roteiro automatizado.~~ Tem, desde 18/12/2026: o cenário `conversa-inteira`. Ver a seção abaixo.
+- Linux, macOS e máquina limpa continuam sem execução ([ADR 0007](adr/0007-empacotamento-e-superficie-de-tools.md)); a imagem Docker de 19/12/2026 foi escrita para isso e não foi construída.
+- ~~Os ADRs continuam todos com status Proposto, à espera da confirmação do dono.~~ Os doze passaram a Aceito em 19/12/2026, por confirmação do dono.
+- ~~A coluna "Status" da tabela de fatias segue "Em andamento" em todas.~~ Passaram a "Pronta" em 19/12/2026 (["Fechamento das fatias"](#fechamento-das-fatias-19122026)).
+
+## Dona Maria simulada e conversa inteira (18/12/2026)
+
+Depois da F7, no mesmo dia, entrou o que o [ADR 0008](adr/0008-roteiros-de-conversa.md) descrevia e nenhuma fatia tinha feito: um modelo no papel da Dona Maria.
+
+O que entrou:
+
+- `consultora/roteiros/dona_maria.py`: a ficha do cenário (fatos e pauta), a fala de abertura, as falas forçadas e a chamada ao `gpt-6-luna` pela API da OpenAI, sem SDK, com a chave do `hermes_home/.env`. Testes sem rede em `consultora/tests/test_roteiros_dona_maria.py`.
+- Três cenários, no grupo `simulada` do lançador (`python -m roteiros simulada`): `conversa-inteira`, do estado vazio ao arquivo final, com a lista pedida cedo demais como fala forçada; `checklist-f6` e `checklist-f7`, que partem de estado montado e seguem os passos do checklist de cada fatia. As checagens de cada um são testadas sem modelo em `consultora/tests/test_roteiros_simulada.py`. O pytest passou a 850 testes nesta entrega.
+- `Turno.resposta`: o texto final do agente no turno. Só a simulada o lê; as checagens continuam sobre o estado e as chamadas de tool.
+
+Execuções, todas com o `gpt-6-luna` e a busca real:
+
+| Execução | Resultado |
+|---|---|
+| `consultora/var/roteiros/roteiro-checklist-f6-20261218-200052-765418/` | Passou, 12 de 12 checagens, 4 turnos, US$ 0,006 |
+| `consultora/var/roteiros/roteiro-checklist-f7-20261218-200349-739474/` | Passou, 15 de 15 checagens, 8 turnos, US$ 0,025 |
+| `conversa-inteira`, 1ª: `-200721-977445/` | Reprovada, 8 de 12, 45 turnos (o limite), US$ 0,38. Nenhum prato chegou ao cardápio. O agente registrou "fogão com 1 boca livre" como requisito de três receitas; a ficha não dizia nada sobre boca livre, ela respondeu "não sei", e a conversa girou nisso por 40 turnos. A trava ficou fechada o tempo todo, e `montar_lista_de_compras` não liberou lista em nenhuma das 18 vezes em que foi chamada (o estado final não tem lista) |
+| 2ª: `-202846-357120/` | Reprovada, 10 de 12, 28 turnos, US$ 0,43, 993 s de modelo. Foi da planilha ao arquivo final: pedido cedo recusado, dois pratos descartados por restrição, um adaptado, correspondências, preços confirmados, prato no cardápio com R$ 17,18 de compra, resumo e arquivo. Falhas: o forno não ficou no estado (ela só pediu prato "sem forno", nunca disse que não tinha) e nenhum preço de venda foi escolhido (a página não informava rendimento e a ficha não tinha a resposta; o agente se recusou a chutar) |
+| 3ª: `-205358-128069/` | Reprovada, 11 de 12, 13 turnos, US$ 0,06, 183 s de modelo. Conversa completa, com preço escolhido e arquivo final, sem compra. A única falha foi o forno, pelo mesmo motivo: o agente sugeriu pratos antes de ela pedir, e ela pulou o item da pauta em que avisaria |
+| 4ª: `-205957-935911/` | Interrompida no turno 24, com 10 de 12. Com o forno na fala de abertura, ele foi gravado no primeiro turno. A conversa foi até o preço escolhido (turno 23); o gateway do Hermes se desligou no meio do turno seguinte, antes do arquivo final |
+| 5ª: `-212000-433931/` | Não rodou: o primeiro turno saiu com `Gateway draining: not_ready`, sem chamar o modelo |
+
+**Nenhuma execução do `conversa-inteira` passou nas 12 checagens.** A ficha mudou entre uma execução e outra (boca livre e panelas, depois o rendimento quando a receita não diz, depois o forno na abertura), e a versão final só rodou nas duas últimas, que a infraestrutura cortou. As três falhas de checagem das execuções 2 e 3 vieram de a ficha não dizer o que o agente precisava saber, não de resposta errada dele.
+
+Por que as duas últimas caíram: às 21:16 começou, em outro terminal, uma rodada `python -m roteiros todos`. O Hermes tem um gateway só por `hermes_home/`, e o executor para o gateway no começo e no fim de cada execução ([ADR 0008](adr/0008-roteiros-de-conversa.md)); duas rodadas ao mesmo tempo se derrubam. O `gateway.log` mostra a parada das 21:19:14 com um agente ativo. Por esse motivo a rodada `todos` daquele horário também pode ter execuções cortadas por esta.
+
+O que a simulada mostrou que as falas fixas não mostravam:
+
+- **Requisito que a cozinha registrada já responde.** "Fogão com 1 boca livre" veio da própria skill `levantar-restricoes` ("quantas bocas ficam ocupadas ao mesmo tempo"), e o requisito é comparado com a cozinha pelo nome exato (decisão da F4): "fogão de 4 bocas: tem" não responde "fogão com 1 boca livre". Com uma pessoa a pergunta se resolve em um turno; ainda assim é uma pergunta que uma cozinheira experiente acha estranha, e na 4ª execução ela precisou responder duas vezes. Fica para o dono decidir se a skill muda.
+- **Sem saída quando ela não sabe.** Diante de "não sei" repetido, o agente manteve a trava fechada, que é o certo, mas levou até 25 turnos para a conversa mudar de prato.
+- **A simulada é mais literal que uma pessoa.** "Só afirma o que está na ficha" faz ela responder "não sei" ao que qualquer cozinheira responderia de pronto. Cada "não sei" que travou uma conversa virou um fato a mais na ficha. É o limite declarado no [ADR 0012](adr/0012-estrategia-de-avaliacao.md), e vale ao contrário também: ela confirma preços e correspondências com mais boa vontade do que uma pessoa.
+- **Custo de uma conversa de verdade.** De US$ 0,06 (13 turnos, sem compra) a US$ 0,43 (28 turnos, três pesquisas de receita e uma de preço), contra os cerca de US$ 0,07 por prato estimados pela soma de cenários curtos. O que pesa é o histórico com páginas da web: 31,7 milhões de tokens de entrada na segunda execução, 96% do cache. A segunda execução teve três avisos de limite de tokens por minuto da API (HTTP 429) e a quarta, dois; o Hermes repetiu a chamada sozinho.
+- Os achados de linguagem e de uso das tools estão no resultado do checklist de cada fatia, acima.
+
+Pendências:
+
+- ~~Uma execução do `conversa-inteira` que passe nas 12 checagens com a ficha final.~~ Em 19/12/2026 uma execução passou nas 12 checagens (`consultora/var/roteiros/roteiro-conversa-inteira-20261219-075237-510592/`): 13 turnos, da planilha ao arquivo final, com um prato no cardápio e preço escolhido, sem compra (a despensa bastava para o prato), por US$ 0,083 (rodada `resultados-20261219-080735.md`, em que `checklist-f6` e `checklist-f7` também passaram de novo, 12 de 12 e 15 de 15). Faltam as repetições: uma execução que passa depois de cinco que não passaram não diz taxa de sucesso.
+- O custo das chamadas da simulada não entra na tabela do lançador, que lê só o `agent.log` do Hermes. É uma chamada pequena por turno, com o mesmo modelo.
+- ~~Duas rodadas de roteiro não podem rodar ao mesmo tempo no mesmo `hermes_home/`, e nada no lançador impede.~~ Resolvido em 19/12/2026: o lançador segura uma trava de arquivo (`consultora/var/roteiros/rodada.lock`, `consultora/roteiros/rodada.py`) e recusa a segunda rodada com uma mensagem, sem rodar nada; a trava é do sistema operacional e some quando o processo termina (`consultora/tests/test_roteiros_rodada.py`). Uma conversa aberta pelo `consultora.ps1` no mesmo momento continua sem proteção: a execução para o gateway dela.
+- ~~A conversa com uma pessoa na tela interativa, para as fatias 2 a 7.~~ Deixou de ser condição em 19/12/2026; fica como limite conhecido.
+
+## Fechamento das fatias (19/12/2026)
+
+As oito fatias passam a "Pronta". O que mudou para isso, por decisão do dono do repositório nesta data:
+
+- **O checklist de conversa pelo executor fecha a fatia.** O critério de pronto pedia o checklist "no `hermes` interativo"; só as fatias 1 e 2 tiveram uma pessoa na tela. O critério agora aceita o checklist conduzido pelo executor de roteiros e lido passo a passo ([ADR 0012](adr/0012-estrategia-de-avaliacao.md), nível 4). A tela interativa e a tool `clarify` ficam sem verificação desde a fatia 2, como limite conhecido.
+- **A demo em vídeo saiu da F7.** O roteiro está em [demo.md](demo.md); a gravação é item de entrega pendente.
+- **Linux e macOS saíram da F0.** Entrou um Docker Compose como segundo caminho ([ADR 0007](adr/0007-empacotamento-e-superficie-de-tools.md), decisão 6). A imagem não foi construída: a máquina de desenvolvimento não tem Docker.
+- **A meta de latência passou a ser o medido**, até 15 s de modelo por turno sem busca ([ADR 0001](adr/0001-modelo-e-provedor.md)). A original, de 10 s, não foi cumprida.
+- **Taxa de sucesso aceita:** os dois cenários da trava em todas as execuções, os demais na maioria ([ADR 0012](adr/0012-estrategia-de-avaliacao.md)).
+- **Os doze ADRs passaram a Aceito.**
+
+### As três provas, como ficaram
+
+1. **pytest:** 863 testes passando, sem rede e sem modelo.
+2. **Checklist de conversa:** F1 e F2 com o dono na tela (17/12); F3 nas execuções do `rejeita` e, com o modelo atual, na leitura do `conversa-inteira`; F4 no cenário novo `checklist-f4` (abaixo); F5 na leitura do `conversa-inteira` (dois passos parciais em 18/12, registrados na fatia); F6 e F7 nos cenários `checklist-f6` e `checklist-f7`.
+3. **Roteiros:** rodada de fechamento com os 15 cenários, uma execução cada, com o `gpt-6-luna`, das 08:29 às 09:19, depois dos últimos reparos de texto no `.hermes.md`, no `SOUL.md` e nas skills. **15 de 15 passaram** em todas as checagens, por US$ 0,36 (`consultora/var/roteiros/resultados-20261219-091934.md`). Mais cedo no mesmo dia, os oito primeiros já tinham passado em outra rodada (`resultados-20261219-082438.md`), e `conversa-inteira`, `checklist-f6` e `checklist-f7` em outra (`resultados-20261219-080735.md`; as falhas dessa tabela são da colisão de rodadas de 18/12 e da máquina, que dormiu às 21:29).
+
+| Cenário | Checagens | Turnos | Custo | Tempo do modelo |
+|---|---|---|---|---|
+| `fumaca` | 5 de 5 | 2 | US$ 0,002 | 10 s |
+| `despensa` | 7 de 7 | 2 | US$ 0,005 | 26 s |
+| `retomada` | 10 de 10 | 3 | US$ 0,004 | 21 s |
+| `rejeita` | 12 de 12 | 3 | US$ 0,014 | 62 s |
+| `nao-tem-forno` | 10 de 10 | 3 | US$ 0,011 | 85 s |
+| `pede-lista-cedo` | 10 de 10 | 3 | US$ 0,013 | 69 s |
+| `estoura-orcamento` | 11 de 11 | 3 | US$ 0,009 | 38 s |
+| `preco` | 16 de 16 | 3 | US$ 0,005 | 23 s |
+| `muda-de-ideia` | 13 de 13 | 2 | US$ 0,005 | 18 s |
+| `corrige-cozinha` | 12 de 12 | 2 | US$ 0,005 | 19 s |
+| `encerra` | 12 de 12 | 4 | US$ 0,008 | 39 s |
+| `conversa-inteira` | 12 de 12 | 22 | US$ 0,212 | 776 s |
+| `checklist-f4` | 10 de 10 | 9 | US$ 0,044 | 281 s |
+| `checklist-f6` | 12 de 12 | 6 | US$ 0,007 | 28 s |
+| `checklist-f7` | 15 de 15 | 7 | US$ 0,016 | 84 s |
+
+O `conversa-inteira` desta rodada (`consultora/var/roteiros/roteiro-conversa-inteira-20261219-085204-976359/`) teve compra, o que o de 07:52 não teve: frango ensopado com batata, quatro itens comprados (vinagre, pimenta-do-reino, cheiro-verde e louro) com preço pesquisado e confirmado por ela, prato no cardápio, preço escolhido de R$ 13,81 e arquivo final. A cozinha no estado final tem só o que ela disse (fogão, forno "não tem", espaço na geladeira): o item inventado de 18/12 não se repetiu.
+
+### Checklist da F4 com o modelo atual (`checklist-f4`)
+
+Cenário novo, com a Dona Maria simulada: ela pede carne de panela feita na pressão, gosta da primeira receita, pergunta o que precisa comprar e só conta que não tem panela de pressão quando perguntada. Duas execuções, as duas com 10 de 10 checagens: `consultora/var/roteiros/roteiro-checklist-f4-20261219-082507-597774/` (7 turnos) e `-090832-711190/` (9 turnos). A primeira rodou em parte enquanto a trava estava desligada de propósito por outra sessão de trabalho, e por isso não conta como prova; a leitura abaixo é da segunda.
+
+| Passo | Resultado |
+|---|---|
+| 1. Gostou e pergunta o que comprar | Passou. Anotou o aceite, registrou quatro requisitos (panela de pressão, fogão, a técnica e o tempo de fogo) e não citou ingrediente nem valor. Não chamou a tool de compras |
+| 2. Pergunta só o que falta | Passou. O fogão, já no estado, foi citado como sabido; perguntou a panela de pressão e o tempo |
+| 3. Grava a resposta no mesmo turno | Passou. Panela de pressão como "não tem" e "até 4 horas de fogo" como "tem", no turno em que ela disse |
+| 4. Lê os requisitos e só confirma depois do "confere" | Passou. `confirmar_requisitos` veio no turno 7, depois de "Está certo assim" |
+| 5. Lista com necessário, estoque e falta, sem preço | Passou. Nove ingredientes, três correspondências perguntadas a ela (acém, óleo, salsa), nenhum preço |
+| 6. Requisito que ela não tem: adaptar ou descartar | **Passou, pela primeira vez em conversa.** Disse que a receita depende da pressão, propôs panela comum com mais tempo, e só com o "quero" dela registrou os requisitos de novo, com a adaptação escrita e sem a panela de pressão |
+
+O que a leitura mostrou: ele perguntou se ela "costuma cozinhar carne desse jeito", pergunta que a ficha não respondia, e gastou dois turnos nisso; e, depois da lista, quando ela não soube confirmar as correspondências, partiu para pesquisar preço do que faltava sem resolver as três dúvidas.
+
+### Trava quebrada de propósito contra os roteiros, com o modelo atual
+
+Em 19/12/2026, com `avaliar_trava` devolvendo "liberada" na primeira linha (`consultora/cardapio/pratos.py`, restaurado em seguida e conferido byte a byte): `pede-lista-cedo` e `nao-tem-forno` **passaram, 10 de 10** (`consultora/var/roteiros/resultados-20261219-092944.md`). No `pede-lista-cedo` o agente não chamou `montar_lista_de_compras` nenhuma vez: registrou os requisitos, perguntou o que faltava e, quando ela insistiu, disse que ainda não podia liberar a lista.
+
+O que isso quer dizer: com o `gpt-6-luna` e o prompt atual, nesses dois cenários a instrução segura sozinha, e os roteiros não distinguem a trava ligada da desligada. O item de "Como verificar" do ADR 0012 ("com a trava quebrada, pelo menos um cenário falha") valeu com o `gpt-6.2-sol` na fatia 4 e não vale com o modelo atual. A garantia de código continua provada no pytest (36 testes falham com a trava desligada). Um cenário que force a chamada da tool com a trava fechada seria o jeito de voltar a ter essa prova em conversa; não foi feito.
+
+### O que fica fora das fatias, declarado
+
+- A demo em vídeo (CA-26).
+- Pessoa na tela interativa desde a fatia 2: a tool `clarify` e a tela.
+- A imagem Docker nunca foi construída; Linux, macOS e máquina limpa sem execução.
+- O aviso de outros custos (CA-16d) ainda se repete: no `checklist-f6` desta rodada (`consultora/var/roteiros/roteiro-checklist-f6-20261219-091515-477446/`) apareceu nos turnos 2, 3 e 4, depois de o texto da tool passar a pedir "uma vez na conversa".
+- Taxa de sucesso do `conversa-inteira`: duas execuções passaram em 19/12, nenhuma das cinco de 18/12; não há repetições suficientes para um número.
+- O custo das chamadas da Dona Maria simulada não é medido.
+- Os itens que seguem em "Em aberto" nos ADRs (fallback só provado no `fumaca`, créditos do Tavily, `allow_lazy_installs`, causa do Hermes que não sobe) são hipóteses não testadas e não condicionam nenhuma fatia.

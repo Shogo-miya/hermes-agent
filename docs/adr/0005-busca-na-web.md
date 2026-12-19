@@ -1,6 +1,6 @@
 # ADR 0005 — Busca de receitas na web
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado. Em 2026-12-17, na fatia 3, a busca foi chamada pela primeira vez, sem chave: o caminho de falha foi conferido e o uso sem chave foi descartado. Nenhuma busca devolveu resultado ainda.
 - **Fecha na spec:** ponto D (provedor de busca na web)

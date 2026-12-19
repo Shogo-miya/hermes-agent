@@ -1,6 +1,6 @@
 # ADR 0008 — Roteiros de conversa
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
 - **Fecha na spec:** detalha o RNF-09b (a decisão 11 da spec já definiu que haverá roteiros com uma Dona Maria simulada)
@@ -39,14 +39,25 @@ O executor reconhece as tools do servidor pelo final do nome (`consultar_estado`
 
 ### Quem é a Dona Maria simulada
 
-Um modelo pequeno que responde no papel dela, a partir de dois arquivos por cenário:
+Um modelo pequeno que responde no papel dela (`consultora/roteiros/dona_maria.py`), a partir de três coisas que o cenário declara:
 
-- **Ficha da cozinha**: os fatos daquele cenário (tem fogão de 4 bocas, não tem forno, domina tal técnica). Ela só afirma o que está na ficha.
-- **Eventos forçados**: falas que o executor injeta em momento definido, sem passar pelo modelo. Exemplo: depois da primeira candidata apresentada, enviar "o que eu preciso comprar?".
+- **Ficha**, em duas partes. Os **fatos** daquele cenário (tem fogão de 4 bocas, não tem forno, domina tal técnica, os 3 kg de batata custaram R$ 27,00): ela só afirma o que está ali, e o que os fatos não respondem ela diz que não sabe ou que não tem. E a **pauta**: o que ela quer fazer na conversa, na ordem, um item por fala.
+- **Abertura**: a primeira fala, fixa.
+- **Falas forçadas**: falas que o executor injeta como estão, uma vez, no primeiro turno em que uma condição sobre os eventos vale, sem passar pelo modelo. Exemplo: no turno seguinte ao primeiro `registrar_candidatas`, enviar "Gostei dessa primeira. O que eu preciso comprar pra fazer ela?".
+
+A conversa termina quando o modelo devolve a marca `[FIM]` (pauta cumprida), quando a condição de fim do cenário vale (o arquivo final foi gravado, por exemplo) ou no limite de turnos; bater no limite reprova a checagem "ela encerrou a conversa antes do limite de turnos".
+
+Como o executor chama o modelo (decidido em 18/12/2026):
+
+- **Modelo:** `gpt-6-luna`, o mesmo da consultora ([ADR 0001](0001-modelo-e-provedor.md)). É o mais barato da tabela e já tem chave.
+- **Chamada:** uma requisição HTTP à API da OpenAI (`/v1/responses`) pela biblioteca padrão do Python, sem SDK. O projeto `consultora/` não ganha dependência por causa de um apoio de teste.
+- **Chave:** `OPENAI_API_KEY` do ambiente ou, sem ela, do `hermes_home/.env`, o mesmo arquivo que o executor copia para o perfil (RNF-07).
+- **O que o modelo recebe:** o papel, a ficha e a conversa inteira em texto (a fala dela e a resposta final do agente em cada turno). É o único ponto dos roteiros que lê o texto do agente; as checagens continuam sobre o estado e as chamadas de tool.
+- **Falha:** resposta vazia ou erro da API, depois de duas tentativas, reprova a execução como "não rodou", sem derrubar a rodada.
 
 A fala exata dela varia entre execuções. O que se confere não varia, porque depende dos fatos da ficha e do que as tools gravaram.
 
-O cenário `fumaca`, da fatia 0, usa falas fixas. O modelo no papel dela entra com o primeiro cenário que precisar.
+Os onze cenários das fatias 0 a 7 continuam com falas fixas. Quatro usam a simulada: `conversa-inteira`, `checklist-f4` (desde 19/12/2026), `checklist-f6` e `checklist-f7` (grupo `simulada` do lançador).
 
 ### Cenários e checagens
 
@@ -143,13 +154,37 @@ Fatia 4 (18/12/2026):
 
 Detalhe e evidências no [plano](../plano-de-implementacao.md), "Situação da F4".
 
+Fatia 7 (18/12/2026):
+
+- Três cenários novos, com falas fixas e `estado_inicial`: `muda-de-ideia` e `corrige-cozinha`, que completam os cinco do RNF-09b, e `encerra` (resumo, arquivo final e começar do zero). As checagens de cada um são testadas sem modelo em `consultora/tests/test_roteiros_fatia_7.py`.
+- O lançador aceita vários cenários e os grupos `rnf-09b` e `todos` (`python -m roteiros rnf-09b --repeticoes 3`), e grava a tabela da rodada em `consultora/var/roteiros/resultados-<data>.md`, com tokens, cache, custo e latência lidos do `agent.log` de cada execução.
+- Rodada de 18/12/2026 com o `gpt-6-luna`: 24 execuções tentadas, 23 rodaram e as 23 passaram em todas as checagens (os cinco do RNF-09b três vezes cada, menos uma do `pede-lista-cedo`). As tabelas estão em `consultora/var/roteiros/resultados-20261218-*.md` e o resumo no [README](../../README.md).
+- **Duas falhas de infraestrutura na mesma rodada.** Um `hermes gateway stop`, no começo de uma execução, não respondeu em 60 s e a exceção derrubou a rodada inteira; o lançador passou a registrar a execução como "não rodou" e seguir (`test_execucao_que_o_hermes_nao_terminou_reprova_so_ela_e_a_rodada_continua`). Depois, um turno do `pede-lista-cedo` bateu o limite de 300 s sem nenhuma chamada ao modelo no `agent.log`: o Hermes travou na subida. A causa das duas não foi investigada.
+
+Dona Maria simulada (18/12/2026):
+
+- A chamada à API (`/v1/responses`, `gpt-6-luna`, biblioteca padrão) respondeu no primeiro teste, com uma ficha de dois fatos: à pergunta "a senhora tem forno? E liquidificador?" a fala foi "Não tenho forno. Liquidificador eu não sei." O forno estava na ficha; o liquidificador, não.
+- `checklist-f6` passou em 12 de 12 checagens (`consultora/var/roteiros/roteiro-checklist-f6-20261218-200052-765418/`, 4 turnos) e `checklist-f7` em 15 de 15 (`consultora/var/roteiros/roteiro-checklist-f7-20261218-200349-739474/`, 8 turnos), uma execução cada.
+- `conversa-inteira`: cinco tentativas em 18/12/2026, nenhuma com as 12 checagens (a sexta, em 19/12/2026, passou; ver "Em aberto"). A 1ª bateu no limite de 45 turnos sem prato no cardápio (8 de 12); a 2ª foi da planilha ao arquivo final em 28 turnos (10 de 12); a 3ª, em 13 turnos, com preço escolhido e arquivo (11 de 12); a 4ª foi até o preço escolhido e caiu no turno 24 (10 de 12); a 5ª não rodou. A tabela, com a pasta e o motivo de cada uma, está no [plano](../plano-de-implementacao.md), "Dona Maria simulada e conversa inteira".
+- **A ficha decide o resultado mais do que se previa.** As falhas de checagem das três primeiras vieram de a ficha não responder algo que o agente perguntou (boca livre no fogão, rendimento que a página não informava) ou de ela nunca dizer um fato que a checagem esperava no estado (o forno). Cada uma virou um fato a mais na ficha ou na abertura. A regra "só afirma o que está na ficha" protege contra a simulada inventar cozinha, e cobra uma ficha que cubra o que uma pessoa responderia sem pensar.
+- **O caso que as falas fixas não seguravam apareceu.** Na 1ª execução o agente registrou "fogão com 1 boca livre" como requisito, ela respondeu "não sei", e a conversa girou 40 turnos com a trava fechada, sem lista indevida. Nenhum cenário de falas fixas tinha mostrado esse requisito nem a falta de saída quando ela não sabe responder.
+- **Duas rodadas ao mesmo tempo se derrubam.** A 4ª e a 5ª execuções foram cortadas por uma rodada `todos` iniciada em outro terminal às 21:16: o `gateway.log` registra a parada das 21:19:14 com um agente ativo, e o turno seguinte saiu com `Gateway draining: not_ready`. É consequência direta dos passos 2 e 6 desta decisão (o executor para o gateway único).
+
+Rodada de fechamento (19/12/2026): os quinze cenários, uma execução cada, 15 de 15 (`consultora/var/roteiros/resultados-20261219-091934.md`). O `conversa-inteira` passou pela segunda vez no dia, agora com compra (22 turnos, US$ 0,21). O `checklist-f4`, novo, passou em duas execuções.
+
 ## Em aberto
 
-- **Como o executor chama a Dona Maria simulada.** Falta decidir o modelo (o [ADR 0001](0001-modelo-e-provedor.md) sugere `gpt-6-luna`, que desde 18/12/2026 é também o modelo da consultora), se a chamada é pelo SDK da OpenAI como dependência de desenvolvimento de `consultora/`, e de onde vem a chave. Decide-se na fatia que criar o primeiro cenário com ela. O `rejeita`, da fatia 3, ainda usa falas fixas.
+- ~~**Como o executor chama a Dona Maria simulada.**~~ Decidido e implementado em 18/12/2026: `gpt-6-luna`, por uma requisição HTTP à API da OpenAI sem SDK, com a chave do `hermes_home/.env` (seção "Quem é a Dona Maria simulada"). Três cenários usam a simulada: `conversa-inteira`, `checklist-f6` e `checklist-f7`. O que eles mostraram está no [plano](../plano-de-implementacao.md), "Dona Maria simulada e conversa inteira".
+- ~~**Uma execução do `conversa-inteira` que passe em todas as checagens.**~~ Cinco tentativas em 18/12/2026, nenhuma completa. Em 19/12/2026 uma execução passou nas 12 checagens (`consultora/var/roteiros/roteiro-conversa-inteira-20261219-075237-510592/`): 13 turnos, da planilha ao arquivo final, com um prato no cardápio e preço escolhido, sem compra (a despensa bastava para o prato), por US$ 0,083. É uma execução: não diz taxa de sucesso, e as repetições ficam em aberto.
+- **Medir o custo da simulada.** As chamadas dela não passam pelo `agent.log`, então não entram na tabela da rodada.
+- **Quanto a ficha precisa dizer.** Não há regra para saber de antemão o que o agente vai perguntar; a ficha do `conversa-inteira` cresceu a cada execução que travou.
+- ~~**Duas rodadas ao mesmo tempo se derrubam.**~~ Visto em 18/12/2026 (uma rodada `todos` cortou duas execuções do `conversa-inteira`, e vice-versa) e resolvido em 19/12/2026: o lançador segura uma trava de arquivo em `consultora/var/roteiros/rodada.lock` e recusa a segunda rodada (`consultora/roteiros/rodada.py`, `consultora/tests/test_roteiros_rodada.py`). Não cobre uma conversa interativa aberta no mesmo `hermes_home/`.
 - **Manter o gateway de pé entre execuções** para não pagar a subida a cada cenário, e o que isso muda no isolamento.
-- Quantas repetições por cenário cabem no orçamento de API e no plano gratuito do Tavily.
+- ~~Quantas repetições por cenário cabem no orçamento de API~~ Medido em 18/12/2026: uma execução custa de US$ 0,002 a US$ 0,026, então o custo de API não limita. O consumo do plano gratuito do Tavily não foi medido.
+- **O Hermes que não sobe ou não para a tempo** (as duas falhas da rodada de 18/12/2026): falta achar a causa.
 
 ## Como verificar
 
 - Um comando roda os cinco cenários e gera a tabela de resultados.
+- `python -m roteiros simulada` roda os três cenários com a Dona Maria simulada; os testes dela e das checagens rodam sem rede (`consultora/tests/test_roteiros_dona_maria.py` e `test_roteiros_simulada.py`).
 - Quebrar a trava de propósito no código (fazer a tool de compras liberar sempre) faz o cenário "pede a lista de compras cedo demais" ou a checagem geral da invariante falhar. Se nenhum falhar, as checagens não estão medindo o que deviam.

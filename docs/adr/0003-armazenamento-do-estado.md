@@ -1,6 +1,6 @@
 # ADR 0003 — Armazenamento do estado
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
 - **Fecha na spec:** ponto D (formato de armazenamento do estado)
@@ -114,6 +114,13 @@ Fatia 6 (18/12/2026): o CMV e o preço existem (`consultora/cardapio/cmv.py`, `p
 - **O CMV não é guardado**, nem o preço mínimo, os cenários ou o lucro (regra 5). A tabela do contexto falava em "CMV calculado"; como na situação do prato (fatia 4), a regra 5 pesou mais. O CMV sai do cardápio percorrido na ordem, das compras e da despensa, então uma correção de preço de ingrediente, de despensa ou de rendimento refaz o custo e o lucro sem lógica de atualização.
 - **A invariante ganhou a parte do preço.** Preço escolhido em prato fora do cardápio é violação (CA-15). `reavaliar` tira o preço do prato que saiu do cardápio, na mesma gravação; o rendimento confirmado fica, porque é um fato sobre a receita na cozinha dela.
 - Um arquivo de estado das fatias 0 a 5 continua legível: os campos novos têm padrão vazio, e a versão do schema segue em 1.
+
+Fatia 7 (18/12/2026): a ida e volta ficou completa, e o começar do zero existe (`consultora/cardapio/mudancas.py`, `relato_de_mudancas.py`, `recomeco.py`; testes em `consultora/tests/test_mudancas.py`, `test_recomeco.py` e `test_servidor_encerramento.py`). O que a fatia definiu, dentro dessa decisão:
+
+- **O schema não mudou.** Nada novo é guardado: o que mudou depois de uma correção é a diferença entre dois quadros derivados, o de antes e o de depois da gravação (`mudancas.comparar`). `gravar_reavaliando` devolve essa diferença, e as tools a repassam no campo `o_que_mudou` (CA-10b, CA-22). É a regra 5 de novo: como saldo, estoque e CMV são derivados, comparar antes e depois não pede lógica de atualização.
+- **Retirar um prato do cardápio é tirar a URL dele da lista `cardapio`** (`orcamento.retirar_do_cardapio`). A lista de compras, os preços confirmados e o rendimento ficam; o preço escolhido sai pela reavaliação, como na fatia 6.
+- **Começar do zero é renomear o arquivo** para `estado.arquivado-<data>.json` (`estado.arquivar`), pela mesma função que preserva o arquivo ilegível da regra 3. O caminho fica livre e a leitura seguinte devolve o estado vazio. Nada é apagado (CA-23c).
+- **O arquivo final do cardápio não faz parte do estado.** É um Markdown escrito por `resumir_cardapio` a partir do quadro, com gravação atômica, e pode ser refeito a qualquer momento ([ADR 0007](0007-empacotamento-e-superficie-de-tools.md)).
 
 ## Em aberto
 

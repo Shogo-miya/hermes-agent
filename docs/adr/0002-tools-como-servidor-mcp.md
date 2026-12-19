@@ -1,6 +1,6 @@
 # ADR 0002 — Tools de conta e de estado como servidor MCP
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
 - **Fecha na spec:** ponto D (tools/MCP)
@@ -41,7 +41,7 @@ mcp_servers:
 5. **Nomes.** Para o modelo, cada tool se chama `mcp__cardapio__<tool>`, com dois sublinhados. O toolset atende por `cardapio` e por `mcp-cardapio`; a configuração e os ADRs usam `cardapio`.
 6. **SDK.** `mcp==2.3.0`, a mesma versão que o Hermes fixa. Nela a classe do servidor é `MCPServer` (`mcp.server.mcpserver`).
 
-As tools cobrem os grupos do RNF-01: ler e validar a planilha; consultar e gravar o estado da cozinha; registrar requisitos de um prato; comparar receita com estoque; montar a lista de compras, com a trava; calcular CMV; calcular preço mínimo e cenários; resumir o cardápio. Nomes e assinaturas são definidos na fatia que cria cada tool e anotados no [plano de implementação](../plano-de-implementacao.md). Hoje existem onze: as cinco das fatias 0 a 2, `registrar_candidatas` e `avaliar_candidata` (fatia 3), e `registrar_requisitos`, `confirmar_requisitos`, `descartar_prato` e `montar_lista_de_compras` (fatia 4). As quatro da fatia 4 são registradas por `consultora/cardapio/tools_de_pratos.py`, para o arquivo do servidor não crescer sem limite; a regra de camada fina é a mesma.
+As tools cobrem os grupos do RNF-01: ler e validar a planilha; consultar e gravar o estado da cozinha; registrar requisitos de um prato; comparar receita com estoque; montar a lista de compras, com a trava; calcular CMV; calcular preço mínimo e cenários; resumir o cardápio. Nomes e assinaturas são definidos na fatia que cria cada tool e anotados no [plano de implementação](../plano-de-implementacao.md). Hoje existem onze: as cinco das fatias 0 a 2, `registrar_candidatas` e `avaliar_candidata` (fatia 3), e `registrar_requisitos`, `confirmar_requisitos`, `descartar_prato` e `montar_lista_de_compras` (fatia 4). As quatro da fatia 4 são registradas por `consultora/cardapio/tools_de_pratos.py`, para o arquivo do servidor não crescer sem limite; a regra de camada fina é a mesma. Desde a fatia 7 (18/12/2026) são 21, listadas com entrada e saída no plano; `resumir o cardápio` é a tool `resumir_cardapio`, e a variável opcional `RESUMO_DIR` entrou no `env` do servidor ([ADR 0007](0007-empacotamento-e-superficie-de-tools.md)).
 
 ## Alternativas consideradas
 

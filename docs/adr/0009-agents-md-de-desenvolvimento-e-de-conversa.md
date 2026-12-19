@@ -1,6 +1,6 @@
 # ADR 0009 — `AGENTS.md` de desenvolvimento na raiz, regras da consultora em `.hermes.md`
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
 - **Fecha na spec:** ponto D (context files)

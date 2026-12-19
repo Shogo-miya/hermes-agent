@@ -1,6 +1,6 @@
 # ADR 0012 — Como o agente é avaliado
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Fecha na spec:** RNF-09, RNF-09b, RNF-10, CA-26
 - **Relacionados:** [0001](0001-modelo-e-provedor.md), [0008](0008-roteiros-de-conversa.md), [0011](0011-barreiras-contra-acao-indevida.md)
@@ -23,7 +23,9 @@ Avaliar em **quatro níveis**, cada um respondendo o que o anterior não consegu
 | 1 | **Testes das tools** (pytest), escritos antes da implementação, sem rede e sem modelo | Que a conta está certa ao centavo e que a trava e a invariante recusam nos casos nomeados | Que o agente chama a tool, ou chama com o argumento certo | A cada alteração |
 | 2 | **Roteiros de conversa** com uma Dona Maria simulada, contra o Hermes configurado e o servidor MCP real | Que, de ponta a ponta, o estado final e as chamadas de tool são os esperados em cada cenário | Tom, clareza, e o comportamento da conversa interativa (ver abaixo) | A cada fatia e a cada mudança de prompt, skill ou modelo |
 | 3 | **Quebrar de propósito.** Tirar a trava do código e rodar os roteiros de novo | Que as checagens do nível 2 medem alguma coisa: pelo menos uma tem de falhar | — | Uma vez por fatia que mexe na trava |
-| 4 | **Conversa interativa e demo.** Um checklist de 3 a 6 passos observáveis por fatia, feito à mão no `hermes`, e o vídeo | O que só aparece com uma pessoa: perguntas pela tool `clarify`, carregamento de skills, linguagem, e se a conta mostrada pode ser refeita à mão | Nada de forma repetível | No fechamento de cada fatia |
+| 4 | **Checklist de conversa e demo.** Um checklist de 3 a 6 passos observáveis por fatia, conduzido pelo executor de roteiros (falas fixas ou Dona Maria simulada) e lido passo a passo por quem desenvolve; e o vídeo | O que as checagens não leem: linguagem, se ele explica o termo, se a conta mostrada pode ser refeita à mão, se ele pergunta só o que falta | Nada de forma repetível. E nada da tela interativa: a tool `clarify` e a aparência da tela só aparecem com uma pessoa no `hermes` | No fechamento de cada fatia |
+
+**Mudança de 19/12/2026, por decisão do dono.** O nível 4 pedia o checklist "feito à mão no `hermes`". Só as fatias 1 e 2 tiveram uma pessoa na tela; nas outras, o checklist foi conduzido pelo executor e lido nas respostas gravadas. A decisão passa a dizer o que foi feito: o checklist pelo executor fecha a fatia, e a conversa de uma pessoa na tela interativa deixa de ser condição e passa a limite conhecido, declarado no README. O que se perde é a única prova da tool `clarify` e da tela; o que se ganha é um checklist que pode ser repetido a cada mudança de prompt.
 
 ### Nível 1: o que os testes cobrem
 
@@ -82,15 +84,29 @@ Fatia 4 (18/12/2026): nível 1 com 475 testes passando, entre eles os testes nom
 
 Primeira medição de custo e latência, de dois turnos sem tool, no [ADR 0001](0001-modelo-e-provedor.md).
 
+Fatia 7 (18/12/2026): os quatro níveis, como ficaram.
+
+- **Nível 1:** 818 testes, sem rede e sem modelo.
+- **Nível 2:** onze cenários; os cinco do RNF-09b rodaram três vezes cada com o `gpt-6-luna`. 23 das 24 execuções tentadas rodaram e passaram em todas as checagens; a que faltou não chegou a chamar o modelo ([ADR 0008](0008-roteiros-de-conversa.md)). A tabela por cenário, com custo e latência no lugar dos tokens brutos, está no README.
+- **Nível 3:** feito no pytest em todas as fatias desde a 4 (na 7: começar do zero sem confirmação, 1 teste falha; aviso do que mudou desligado, 4 falham). Contra os roteiros reais, só a trava, na fatia 4 e com o modelo anterior.
+- **Nível 4:** os checklists das fatias 5 a 7 rodaram com a Dona Maria simulada (bloco de 19/12/2026, abaixo). A demo tem roteiro em [demo.md](../demo.md) e não foi gravada.
+
+Fechamento (19/12/2026), com o detalhe no [plano](../plano-de-implementacao.md), "Fechamento das fatias":
+
+- **Nível 1:** 863 testes.
+- **Nível 2:** quinze cenários, onze com falas fixas e quatro com a Dona Maria simulada ([ADR 0008](0008-roteiros-de-conversa.md)). Rodada única com os quinze, uma execução cada, com o `gpt-6-luna`: 15 de 15 passaram (`consultora/var/roteiros/resultados-20261219-091934.md`).
+- **Nível 3, contra os roteiros, com o modelo atual:** com a trava desligada no código, `pede-lista-cedo` e `nao-tem-forno` passaram, 10 de 10 (`consultora/var/roteiros/resultados-20261219-092944.md`). O agente não chamou a tool de compras, então a quebra não teve por onde aparecer. O primeiro item de "Como verificar" sobre a trava quebrada não vale com este modelo; a prova da trava é a do nível 1.
+- **Nível 4:** checklists das fatias 4, 6 e 7 em cenário próprio com a Dona Maria simulada (`checklist-f4`, `checklist-f6`, `checklist-f7`); os das fatias 3 e 5, lidos nas execuções do `rejeita` e do `conversa-inteira`. O passo de adaptar um prato com requisito que ela não tem foi visto em conversa pela primeira vez. Sem pessoa na tela desde a fatia 2. Demo não gravada.
+
 ## Em aberto
 
-- Quantas repetições por cenário. Depende do custo medido e do plano gratuito do Tavily ([ADR 0008](0008-roteiros-de-conversa.md)).
-- Qual taxa de sucesso é aceitável por cenário. Proposta: os dois cenários da trava ("não tem forno" e "pede a lista cedo demais") têm de passar em todas as execuções, porque a garantia é do código; os demais, na maioria.
+- Quantas repetições por cenário. A rodada de 18/12/2026 usou três para os cenários do RNF-09b e uma para os outros; o custo medido permite mais ([ADR 0008](0008-roteiros-de-conversa.md)). Três execuções não sustentam uma taxa de sucesso: mostram só que nenhuma checagem falhou.
+- ~~Qual taxa de sucesso é aceitável por cenário.~~ Confirmado pelo dono em 19/12/2026, como proposto: os dois cenários da trava ("não tem forno" e "pede a lista cedo demais") têm de passar em todas as execuções, porque a garantia é do código; os demais, na maioria.
 - Se vale medir a completude dos requisitos com um pequeno conjunto fixo de receitas e a lista esperada de cada uma. Seria o único teste direto do ponto fraco da trava.
 
 ## Como verificar
 
 - `uv run --project . pytest`, a partir de `consultora/`, passa sem rede e sem chave.
 - Um comando roda os cenários e gera a tabela de resultados.
-- Com a trava quebrada de propósito, pelo menos um cenário ou a checagem geral da invariante falha.
+- Com a trava quebrada de propósito, pelo menos um cenário ou a checagem geral da invariante falha. (Valeu com o `gpt-6.2-sol` na fatia 4; em 19/12/2026, com o `gpt-6-luna`, os dois cenários da trava passaram com ela quebrada. No pytest, 36 testes falham.)
 - A tabela do README traz, por cenário, o número de execuções e a taxa de sucesso, e não esconde o que falhou.
