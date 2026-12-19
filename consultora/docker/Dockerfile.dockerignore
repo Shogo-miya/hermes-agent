@@ -1,0 +1,20 @@
+# O que não entra na imagem da consultora. O mais importante: nenhuma chave,
+# nenhum estado e nenhuma sessão da máquina de quem constrói (RNF-07).
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+.env
+**/.env
+consultora/var
+
+# hermes_home: só o que o git versiona (mesma regra do hermes_home/.gitignore).
+hermes_home/*
+!hermes_home/config.modelo.yaml
+!hermes_home/SOUL.md
+!hermes_home/.env.example
+!hermes_home/.no-bundled-skills
+!hermes_home/skills
+hermes_home/skills/*
+!hermes_home/skills/cardapio

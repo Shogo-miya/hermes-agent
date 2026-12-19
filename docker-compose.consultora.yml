@@ -1,0 +1,24 @@
+# Consultora de Cardápio em Docker (ADR 0007, decisão 6). Da raiz do repositório:
+#
+#   cp docker.env.example .env        # e preencha as chaves
+#   docker compose -f docker-compose.consultora.yml run --rm consultora           # conversa
+#   docker compose -f docker-compose.consultora.yml run --rm consultora testes    # pytest, sem chave
+#
+# Use `run`, não `up`: a conversa precisa de um terminal interativo.
+# O docker-compose.yml da raiz é o do Hermes original e não é usado aqui.
+services:
+  consultora:
+    build:
+      context: .
+      dockerfile: consultora/docker/Dockerfile
+    image: consultora-cardapio
+    stdin_open: true
+    tty: true
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+    volumes:
+      # O estado da conversa e o arquivo final do cardápio ficam aqui, na máquina
+      # de quem roda, e sobrevivem ao contêiner (a retomada entre sessões depende disso).
+      - ./consultora/var/docker:/app/consultora/var
