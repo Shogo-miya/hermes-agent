@@ -1,6 +1,6 @@
 # ADR 0010 — A entrega é um fork do Hermes Agent
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
 - **Fecha na spec:** ponto D
@@ -89,7 +89,7 @@ Rodado na fatia 0 (Windows 11, 16/12/2026):
 
   Decidido pelo dono em 17/12/2026 sobre o `hermes_home/`: **aceitar que `scripts/check` não fica verde neste fork.** A alternativa, tirar o `hermes_home/` da varredura, mexeria em `scripts/`, que é código do Hermes, contra a decisão deste ADR. O que se aceita com isso: `scripts/check` deixa de servir como portão de qualidade do repositório inteiro, e o gancho de `pre-push` do Hermes não deve ser instalado, porque barraria todo push. A qualidade do código da consultora é conferida pelo `pytest` de `consultora/` e, quando for o caso, pelo `ruff` apontado só para `consultora/`. Nenhuma checagem bloqueia a entrega, porque a integração contínua do projeto original não roda no fork (Consequências, acima). Fica sem investigação a causa das seis checagens que estouraram o tempo.
 - **Máquina limpa, Linux e macOS.** O setup só rodou no Windows, na máquina de desenvolvimento.
-- O texto completo do README, com a justificativa de arquitetura que o CA-25 pede, fecha na fatia 7. Hoje ele é um resumo com os links.
+- ~~O texto completo do README, com a justificativa de arquitetura que o CA-25 pede, fecha na fatia 7.~~ Resolvido em 18/12/2026: o README da raiz traz como rodar, as cinco justificativas do CA-25 (modelo, context files, tools/MCP, memória e skills), a tabela de resultados dos roteiros e as medições de custo e latência.
 
 ## Como verificar
 

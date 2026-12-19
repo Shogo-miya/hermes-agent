@@ -44,11 +44,11 @@ DIVIDIDO = "÷"
 DEZ_REAIS = Decimal(10)
 SO_INGREDIENTES = (
     "Este custo é só dos ingredientes. Não entram embalagem, gás, energia, entrega, impostos nem o tempo dela: "
-    "o preço escolhido precisa cobrir isso também. Diga a ela que esses custos existem; não os calcule."
+    "o preço escolhido precisa cobrir isso também. Diga isso a ela uma vez na conversa; se já disse, não repita. Não os calcule."
 )
 SEM_PERDAS = (
     "A conta usa a quantidade que a receita pede, sem perdas no preparo (casca, aparas, o que evapora). "
-    "Avise a ela uma vez que as perdas existem e não estão na conta."
+    "Avise a ela uma vez na conversa que as perdas existem e não estão na conta; se já avisou, não repita."
 )
 COM_APROXIMACAO = (
     "Há quantidade convertida de medida caseira (veja `aproximacao` na parcela): diga a ela que é aproximação."

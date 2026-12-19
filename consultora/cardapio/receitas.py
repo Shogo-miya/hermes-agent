@@ -179,7 +179,9 @@ def achar_candidata(candidatas: tuple[Candidata, ...], receita: object) -> Candi
     if not procurada:
         raise EntradaInvalida("Diga de qual receita ela está falando: o nome ou o endereço da página.")
     if not candidatas:
-        raise EntradaInvalida(f"Ainda não há receita registrada. Registre com {TOOL_DE_REGISTRO} antes de anotar a resposta dela.")
+        raise EntradaInvalida(
+            f"Ainda não há receita registrada. Uma receita só existe aqui depois de buscada na web e registrada com {TOOL_DE_REGISTRO}."
+        )
     por_endereco = [c for c in candidatas if chave_da_url(c.url) == chave_da_url(procurada)]
     achadas = por_endereco or [c for c in candidatas if chave_do_item(c.nome) == chave_do_item(procurada)]
     if not achadas:

@@ -1,6 +1,6 @@
 # ADR 0006 — Context files e skills
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
 - **Fecha na spec:** ponto D (organização de skills e context files)
@@ -107,7 +107,7 @@ Rodado na fatia 0 (Windows 11, 16/12/2026):
 - No roteiro `fumaca`, a resposta seguiu a persona do `SOUL.md` ("Dona Maria", "a senhora") e as regras do `.hermes.md` (não presumiu o forno, disse o que ainda não está pronto). É indício de que os dois foram carregados, não prova.
 - Com `.no-bundled-skills`, a única skill copiada foi `hermes-agent`, em `hermes_home/skills/autonomous-ai-agents/hermes-agent`.
 
-O que existe hoje: `hermes_home/SOUL.md`, `.hermes.md`, a skill `conferir-despensa` (fatia 1, 17/12/2026; rodou em conversa no mesmo dia, ver "Em aberto") e a skill `pesquisar-receitas` (fatia 3, 17/12/2026; carregada em conversa, sem busca que funcionasse, ver "Resolvido"). A skill `levantar-restricoes` nasceu na fatia 4 (18/12/2026), com a lista de conferência prevista acima, e foi carregada nas conversas dos roteiros `pede-lista-cedo` e `nao-tem-forno` no turno em que ela pediu a lista de compras. As outras três nascem na fatia indicada na tabela. O `.hermes.md` passou a cerca de 4.800 caracteres com a etapa "Receitas" e a cerca de 6.000 com a etapa "Restrições do prato". O `.hermes.md` traz uma seção provisória, "O que existe hoje", que diz ao modelo quais tools ainda não existem; ela sai quando as fatias fecharem.
+O que existe hoje: `hermes_home/SOUL.md`, `.hermes.md`, a skill `conferir-despensa` (fatia 1, 17/12/2026; rodou em conversa no mesmo dia, ver "Em aberto") e a skill `pesquisar-receitas` (fatia 3, 17/12/2026; carregada em conversa, sem busca que funcionasse, ver "Resolvido"). A skill `levantar-restricoes` nasceu na fatia 4 (18/12/2026), com a lista de conferência prevista acima, e foi carregada nas conversas dos roteiros `pede-lista-cedo` e `nao-tem-forno` no turno em que ela pediu a lista de compras. As skills `fechar-ingredientes`, `calcular-preco` e `resumir-cardapio` nasceram nas fatias 5, 6 e 7 (18/12/2026); `skills list`, pelo lançador, mostra `hermes-agent` e as seis do projeto. O `.hermes.md` passou a cerca de 4.800 caracteres com a etapa "Receitas" e a cerca de 6.000 com a etapa "Restrições do prato". A seção provisória "O que existe hoje", que dizia ao modelo quais tools ainda não existiam, saiu na fatia 7, quando a última tool entrou. O `.hermes.md` fechou com cerca de 9.400 caracteres, abaixo do corte de 20.000.
 
 ## Em aberto
 

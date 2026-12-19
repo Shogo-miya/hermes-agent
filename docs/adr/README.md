@@ -2,7 +2,7 @@
 
 Registros das decisões de arquitetura que a [spec](../spec.md) deixou em aberto (seção 6, pontos A, C e D) e que o [desafio](../desafio-senior-ai-engineer.md) pede justificadas.
 
-Todos estão com status **Proposto**: são recomendações para revisão. Um ADR passa a **Aceito** quando o dono do repositório confirmar a decisão, e a **Substituído** se outro ADR o trocar.
+Todos estão com status **Aceito** desde 19/12/2026, por confirmação do dono do repositório. Um ADR aceito não é editado na decisão: muda por um ADR novo, e passa a **Substituído**.
 
 ## Como uma decisão muda
 
@@ -15,18 +15,18 @@ As mesmas regras estão no [AGENTS.md](../../AGENTS.md) da raiz, que o agente de
 
 | # | Decisão | Status | Fecha na spec |
 |---|---|---|---|
-| [0001](0001-modelo-e-provedor.md) | GPT-6 Luna pela API da OpenAI, com um modelo gratuito do OpenRouter (`nvidia/nemotron-3.5-lightning:free`) como fallback desde 18/12/2026; metas e alavancas de custo e latência. Provedor decidido pelo dono em 17/12/2026; modelo trocado para GPT-6 Luna em 18/12/2026, pelo custo; os seis cenários de roteiro passaram com ele, os checklists de conversa ainda não rodaram | Proposto | D (modelo), C |
-| [0002](0002-tools-como-servidor-mcp.md) | Contas e estado em um servidor MCP Python, projeto próprio em `consultora/` | Proposto | D (tools) |
-| [0003](0003-armazenamento-do-estado.md) | Estado em um arquivo JSON validado, com a invariante checada em toda gravação (implementada na fatia 4, em 18/12/2026; cardápio, saldo e estoque derivados desde a fatia 5; CMV e lucro derivados, rendimento e preço escolhido guardados, desde a fatia 6) | Proposto | D (estado) |
-| [0004](0004-memoria-do-hermes.md) | O estado do domínio é a única memória: o que armazenar, quando recuperar, atualizar e esquecer. Memória nativa do Hermes desligada | Proposto | D (memória) |
-| [0005](0005-busca-na-web.md) | `web_search` e `web_extract` nativos, com backend fixado em Tavily e sem revezamento. Uso sem chave testado e descartado em 17/12/2026 | Proposto | D (busca) |
-| [0006](0006-context-files-e-skills.md) | `SOUL.md` para a persona, `.hermes.md` para as regras, uma skill por etapa; postura de código desligada | Proposto | D (context files, skills) |
-| [0007](0007-empacotamento-e-superficie-de-tools.md) | `HERMES_HOME` dentro do repositório com modelo de configuração, lançador próprio e só quatro toolsets ligados | Proposto | A, D |
-| [0008](0008-roteiros-de-conversa.md) | Roteiros de conversa pela CLI, um perfil do Hermes por execução, checados pelo estado e pelas chamadas de tool | Proposto | RNF-09b |
-| [0009](0009-agents-md-de-desenvolvimento-e-de-conversa.md) | `AGENTS.md` da raiz para desenvolvimento; regras da consultora em `.hermes.md`, também na raiz | Proposto | D (context files) |
-| [0010](0010-entrega-como-fork-do-hermes.md) | A entrega é um fork do Hermes Agent, sem mudança no código dele; o README da raiz é o da consultora | Proposto | D |
-| [0011](0011-barreiras-contra-acao-indevida.md) | Barreiras contra ação indevida em camadas: garantia no código, texto de prompt como reforço, risco residual declarado. Trava e invariante no código desde a fatia 4; orçamento na invariante desde a fatia 5; preço escolhido na invariante desde a fatia 6 | Proposto | RNF-00, RNF-05a |
-| [0012](0012-estrategia-de-avaliacao.md) | Avaliação em quatro níveis: testes das tools, roteiros, quebra proposital da trava, conversa interativa | Proposto | RNF-09, RNF-09b |
+| [0001](0001-modelo-e-provedor.md) | GPT-6 Luna pela API da OpenAI, com um modelo gratuito do OpenRouter (`nvidia/nemotron-3.5-lightning:free`) como fallback desde 18/12/2026; metas e alavancas de custo e latência. Provedor decidido pelo dono em 17/12/2026; modelo trocado para GPT-6 Luna em 18/12/2026, pelo custo; os onze cenários de roteiro passaram com ele (23 execuções em 18/12/2026, custo e latência medidos); a meta de 10 s por turno não é cumprida de forma consistente; os checklists de conversa das fatias 5 a 7 não rodaram | Aceito | D (modelo), C |
+| [0002](0002-tools-como-servidor-mcp.md) | Contas e estado em um servidor MCP Python, projeto próprio em `consultora/` | Aceito | D (tools) |
+| [0003](0003-armazenamento-do-estado.md) | Estado em um arquivo JSON validado, com a invariante checada em toda gravação (implementada na fatia 4, em 18/12/2026; cardápio, saldo e estoque derivados desde a fatia 5; CMV e lucro derivados, rendimento e preço escolhido guardados, desde a fatia 6; começar do zero arquiva o arquivo, e o aviso do que mudou é a diferença entre dois quadros derivados, desde a fatia 7) | Aceito | D (estado) |
+| [0004](0004-memoria-do-hermes.md) | O estado do domínio é a única memória: o que armazenar, quando recuperar, atualizar e esquecer. Memória nativa do Hermes desligada. "Quando esquecer" implementado na fatia 7 | Aceito | D (memória) |
+| [0005](0005-busca-na-web.md) | `web_search` e `web_extract` nativos, com backend fixado em Tavily e sem revezamento. Uso sem chave testado e descartado em 17/12/2026 | Aceito | D (busca) |
+| [0006](0006-context-files-e-skills.md) | `SOUL.md` para a persona, `.hermes.md` para as regras, uma skill por etapa (as seis existem desde a fatia 7); postura de código desligada | Aceito | D (context files, skills) |
+| [0007](0007-empacotamento-e-superficie-de-tools.md) | `HERMES_HOME` dentro do repositório com modelo de configuração, lançador próprio e só quatro toolsets ligados. Arquivo final do cardápio em `RESUMO_DIR` ou ao lado do estado, desde a fatia 7. Docker Compose como segundo caminho desde 19/12/2026 (imagem escrita, ainda não construída) | Aceito | A, D |
+| [0008](0008-roteiros-de-conversa.md) | Roteiros de conversa pela CLI, um perfil do Hermes por execução, checados pelo estado e pelas chamadas de tool. Onze cenários com falas fixas e quatro com a Dona Maria simulada por modelo; os quinze passaram na rodada de 19/12/2026 | Aceito | RNF-09b |
+| [0009](0009-agents-md-de-desenvolvimento-e-de-conversa.md) | `AGENTS.md` da raiz para desenvolvimento; regras da consultora em `.hermes.md`, também na raiz | Aceito | D (context files) |
+| [0010](0010-entrega-como-fork-do-hermes.md) | A entrega é um fork do Hermes Agent, sem mudança no código dele; o README da raiz é o da consultora, completo desde a fatia 7 | Aceito | D |
+| [0011](0011-barreiras-contra-acao-indevida.md) | Barreiras contra ação indevida em camadas: garantia no código, texto de prompt como reforço, risco residual declarado. Trava e invariante no código desde a fatia 4; orçamento na invariante desde a fatia 5; preço escolhido na invariante desde a fatia 6; começar do zero em dois passos, com a confirmação declarada como risco residual, desde a fatia 7 | Aceito | RNF-00, RNF-05a |
+| [0012](0012-estrategia-de-avaliacao.md) | Avaliação em quatro níveis: testes das tools, roteiros, quebra proposital da trava, conversa interativa. Desde 19/12/2026 o checklist de conversa pelo executor fecha a fatia; com o modelo atual, a trava quebrada não reprova os roteiros, só os testes | Aceito | RNF-09, RNF-09b |
 
 ## Onde está a resposta para cada pergunta
 

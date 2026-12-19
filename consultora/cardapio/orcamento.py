@@ -187,6 +187,14 @@ def incluir_no_cardapio(quadro: Quadro, candidata: Candidata) -> tuple[str, ...]
     return (*quadro.cardapio, candidata.url)
 
 
+def retirar_do_cardapio(quadro: Quadro, candidata: Candidata) -> tuple[str, ...]:
+    """Tira o prato do cardápio a pedido dela (CA-22). A lista e os preços confirmados ficam: ela pode pôr de volta."""
+    if not _no_cardapio(quadro, candidata.url):
+        raise EntradaInvalida(f"'{candidata.nome}' não está no cardápio: não há o que retirar.")
+    chave = chave_da_url(candidata.url)
+    return tuple(url for url in quadro.cardapio if chave_da_url(url) != chave)
+
+
 def _percorrer(quadro: Quadro) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Refaz o cardápio prato a prato. Devolve (os que continuam fechando, por que cada outro não fecha)."""
     mantidos: tuple[str, ...] = ()

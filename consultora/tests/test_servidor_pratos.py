@@ -91,6 +91,20 @@ def test_requisitos_de_receita_que_nao_foi_registrada_devolve_erro(tmp_path):
     assert not estado.exists()
 
 
+def test_o_erro_de_receita_nao_registrada_serve_para_a_tool_de_compras_e_para_a_de_descarte(tmp_path):
+    # O texto falava em "anotar a resposta dela", que só faz sentido em `avaliar_candidata`.
+    estado = tmp_path / "estado.json"
+
+    da_lista = _tool(estado, "montar_lista_de_compras", {"receita": "Lasanha", "ingredientes": INGREDIENTES})
+    do_descarte = _tool(estado, "descartar_prato", {"receita": "Lasanha", "motivo": "não tem forno"})
+
+    for corpo in (da_lista, do_descarte):
+        assert "registrar_candidatas" in corpo["erro"]
+        assert "anotar a resposta" not in corpo["erro"]
+        assert "web" in corpo["erro"]
+    assert not estado.exists()
+
+
 # --- a trava na tool (CA-09b, RNF-00) ------------------------------------------------------
 
 

@@ -1,8 +1,8 @@
 # ADR 0007 — Empacotamento, tools ligadas e entrada da planilha
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
-- **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
+- **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada; 2026-12-19, decisão 6 (Docker), a pedido do dono
 - **Fecha na spec:** ponto A (como a planilha chega ao agente) e ponto D
 - **Relacionados:** [0002](0002-tools-como-servidor-mcp.md), [0004](0004-memoria-do-hermes.md), [0010](0010-entrega-como-fork-do-hermes.md), [0011](0011-barreiras-contra-acao-indevida.md)
 
@@ -10,7 +10,7 @@
 
 Três perguntas práticas:
 
-1. **Como o avaliador sobe o agente igual ao da demo?** (CA-24, RNF-06, RNF-07). O Hermes guarda configuração, `SOUL.md`, skills, sessões e chaves em um diretório de dados, que a variável `HERMES_HOME` troca ([configuration](../../apps/docs/content/en/user-guide/configuration.mdx), [installation](../../apps/docs/content/en/getting-started/installation.md)). Não existe `config.yaml` por projeto. O repositório é um fork do Hermes ([ADR 0010](0010-entrega-como-fork-do-hermes.md)), então o código do Hermes já está no clone.
+1. **Como o avaliador sobe o mesmo agente que foi desenvolvido e testado?** (CA-24, RNF-06, RNF-07). O Hermes guarda configuração, `SOUL.md`, skills, sessões e chaves em um diretório de dados, que a variável `HERMES_HOME` troca ([configuration](../../apps/docs/content/en/user-guide/configuration.mdx), [installation](../../apps/docs/content/en/getting-started/installation.md)). Não existe `config.yaml` por projeto. O repositório é um fork do Hermes ([ADR 0010](0010-entrega-como-fork-do-hermes.md)), então o código do Hermes já está no clone.
 2. **Quais tools o modelo enxerga?** O Hermes vem com terminal, execução de código, edição de arquivos, navegador, delegação a subagentes e agendamento ([tools](../../apps/docs/content/en/user-guide/features/tools.md), [toolsets](../../apps/docs/content/en/reference/toolsets-reference.md)). A spec diz que número que não saiu de uma tool é defeito (CA-19b) e que o estado só muda por tool (RNF-05).
 3. **Como a planilha chega ao agente?** (ponto A da spec; CA-01).
 
@@ -92,6 +92,24 @@ Nos dois casos o agente confirma com ela o que leu (CA-01). A planilha é copiad
 - As dependências do servidor MCP têm versão fixada em `consultora/uv.lock`, e o setup instala com `--frozen`.
 - `hermes_home/.env.example` lista as três chaves que o avaliador preenche: `OPENAI_API_KEY`, `OPENROUTER_API_KEY` (opcional) e `TAVILY_API_KEY`. Os quatro caminhos (`CONSULTORA_DIR`, `CONSULTORA_PYTHON`, `ESTADO_PATH`, `DESPENSA_XLSX`) são gravados pelo setup. Nenhuma chave no repositório (RNF-07).
 
+### 6. Docker como segundo caminho (acrescentada em 19/12/2026, a pedido do dono)
+
+Os scripts continuam sendo o caminho principal. Para quem avalia em Linux ou macOS, ou não quer instalar nada na máquina, há uma imagem que roda o mesmo `setup-consultora.sh` em Debian e abre a conversa pelo mesmo `consultora.sh`:
+
+| Arquivo | Papel |
+|---|---|
+| `docker-compose.consultora.yml` | O serviço `consultora`, com terminal interativo, as três chaves vindas do `.env` da raiz e o volume do estado |
+| `consultora/docker/Dockerfile` | Debian, as ferramentas que o setup do Hermes usa antes de ter Python, o repositório copiado e o `setup-consultora.sh` rodado na construção |
+| `consultora/docker/Dockerfile.dockerignore` | O que não entra na imagem: `.env`, `hermes_home/` fora do que é versionado, `consultora/var/` |
+| `consultora/docker/entrada.sh` | Sem argumento abre a conversa; `testes` roda o pytest; `roteiros ...` roda os roteiros; o resto é repassado ao `hermes` |
+| `docker.env.example` | As três chaves, vazias, para copiar para `.env` |
+
+- **As chaves não entram na imagem.** Chegam por variável de ambiente e a entrada as grava no `hermes_home/.env` de dentro do contêiner, que é onde o Hermes lê (o arquivo dele prevalece sobre a variável do processo). O contêiner roda com `--rm`.
+- **O estado fica na máquina de quem roda**, em `consultora/var/docker/`, montado em `/app/consultora/var`: a retomada entre sessões ([ADR 0004](0004-memoria-do-hermes.md)) e o arquivo final do cardápio sobrevivem ao contêiner.
+- **A planilha é a do repositório**, copiada para a imagem. Para usar outra, monta-se o arquivo e define-se `DESPENSA_XLSX`.
+- **O `Dockerfile` e o `docker-compose.yml` da raiz são do Hermes original e não foram alterados** ([ADR 0010](0010-entrega-como-fork-do-hermes.md)); por isso os da consultora têm outro nome e outra pasta.
+- `setup-consultora.sh` e `consultora.sh` estavam no git sem permissão de execução; passaram a `100755`. Sem isso, `./setup-consultora.sh` falharia em Linux com "Permission denied".
+
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
@@ -100,7 +118,9 @@ Nos dois casos o agente confirma com ela o que leu (CA-01). A planilha é copiad
 | Um `HERMES_HOME` fora do repositório, copiado pelo setup | O avaliador não veria a configuração ao lado do código, e uma mudança no repositório pediria rodar o setup de novo. |
 | Script que copia os arquivos para o `~/.hermes` do avaliador | Mistura com a configuração pessoal dele e pode sobrescrever o que ele já tem. |
 | Perfil do Hermes (`hermes profile create`) como forma de entrega | Isola bem, mas o perfil mora dentro do diretório de dados, fora do que é versionado. Perfis são usados só para isolar os roteiros ([ADR 0008](0008-roteiros-de-conversa.md)). |
-| Imagem Docker com tudo pronto | Reproduz melhor, mas a conversa interativa no terminal e a planilha exigem montar volume e TTY. Boa opção futura. |
+| Imagem Docker como único caminho | Era "boa opção futura" até 19/12/2026, quando entrou como segundo caminho (decisão 6). Como único, obrigaria quem está no Windows a instalar o Docker para uma conversa de terminal. |
+| Reaproveitar o `Dockerfile` do Hermes | É a imagem do gateway, com supervisor de serviços, navegador e painel; a consultora só precisa do CLI e do servidor MCP. E mudaria arquivo do Hermes. |
+| Publicar a imagem pronta em um registro | O avaliador não veria o que ela contém, e a imagem envelhece a cada commit. Construir do repositório leva alguns minutos. |
 | Só a lista de `platform_toolsets`, sem a de bloqueio | Não segura toolset de plugin. |
 | Só a lista de bloqueio | Um toolset que o Hermes venha a criar entraria ligado sem ninguém decidir. |
 | Deixar todas as tools ligadas e proibir por instrução | É o que o RNF-00 rejeita: instrução é reforço, não garantia. |
@@ -147,14 +167,16 @@ Rodado na fatia 1 (Windows 11, 17/12/2026):
 
 - ~~`hermes_home/.env.example` ainda não existe.~~ Resolvido em 17/12/2026: o arquivo foi criado com as três chaves da decisão 5, vazias. Evidência: `git check-ignore -v hermes_home/.env.example` mostra a regra `!.env.example`, e o `.env` local foi gerado a partir dele.
 - ~~**Rodar de novo `tools --summary`** com `mobile_device`, `a2a` e `coding_context: "off"` na configuração.~~ Confirmado em 17/12/2026 (Windows 11): `python consultora/hermes_local.py tools --summary < /dev/null` imprime `CLI (4/23)` com `cardapio`, `Clarifying Questions`, `Skills` e `Web Search & Scraping`. O comando roda por script quando a entrada padrão está fechada; a versão anterior deste item dizia que ele exigia terminal interativo.
-- **Onde a tool grava o arquivo de resumo do cardápio** (CA-23b). Proposta: variável `RESUMO_DIR`, com padrão na mesma pasta do estado. Decide-se na fatia 7.
+- ~~**Onde a tool grava o arquivo de resumo do cardápio** (CA-23b).~~ Resolvido na fatia 7 (18/12/2026), como proposto, e confirmado pelo dono em 19/12/2026 com o aceite deste ADR: a tool `resumir_cardapio`, com `salvar_arquivo`, grava `cardapio-sabor-da-maria.md` na pasta da variável opcional `RESUMO_DIR`; sem ela, na pasta do arquivo de estado. O nome é fixo e o arquivo é sobrescrito a cada encerramento, porque ele sempre pode ser refeito do estado. Caminho relativo em `RESUMO_DIR` impede o servidor de subir, como nas outras variáveis de caminho. A variável está em `config.modelo.yaml` e comentada em `hermes_home/.env.example`. Evidência: `consultora/tests/test_servidor_encerramento.py` (pasta padrão, pasta configurada, `${RESUMO_DIR}` não resolvido tratado como ausente, caminho relativo recusado); `python consultora/hermes_local.py mcp test cardapio`, sem a variável no `.env`, conectou e listou as 21 tools; no roteiro `encerra` o arquivo foi gravado ao lado do estado da execução.
+- **Tela em português e sem o raciocínio do modelo** (acrescentado em 18/12/2026, confirmado pelo dono em 19/12/2026 com o aceite deste ADR). Na conversa do dono na tela, na fatia 3, apareceram um trecho do raciocínio do modelo e os rótulos de andamento do Hermes, tudo em inglês. `hermes_home/config.modelo.yaml` ganhou `display.language: "pt"` (o Hermes traz `locales/pt.yaml`) e `display.show_reasoning: false`. Não muda prompt nem tools, só o que a tela mostra. Evidência: `python consultora/hermes_local.py chat -q "..."` em 18/12/2026 saiu sem raciocínio, com "Buscar", "Obter", "Sessão" e "Duração"; "Searching tools", "Reading tool details" e "Skill" continuam em inglês, porque o pacote não os traduz. Falta ver na tela interativa.
 - **`security.allow_lazy_installs: false`** evitaria a instalação de plugins que a consultora não usa. Não foi testado: pode impedir alguma instalação de que o Hermes precise no primeiro uso.
-- **Linux e macOS.** `setup-consultora.sh` e `consultora.sh` foram escritos e não foram executados.
-- **Máquina limpa.** O setup só rodou na máquina de desenvolvimento.
+- **Linux, macOS e máquina limpa.** `setup-consultora.sh` e `consultora.sh` foram escritos e não foram executados fora do Windows. A imagem Docker da decisão 6 é o que os executa em Linux, a partir de uma máquina limpa, mas **ela foi escrita em 19/12/2026 e não foi construída**: a máquina de desenvolvimento não tem Docker nem WSL. O que foi conferido aqui: a sintaxe do `entrada.sh` (`bash -n`) e a leitura do `docker-compose.consultora.yml` como YAML. A primeira construção, por quem tiver Docker, é o teste; se o setup do Hermes pedir algum pacote que a imagem não tem, é no `apt-get install` do `Dockerfile` que se acrescenta. Em 19/12/2026 entrou o `consultora-docker.sh`, que confere o Docker, prepara o `.env` e chama o mesmo `docker compose`, sem mudar a imagem nem o compose. Foi testado só no Git Bash do Windows 11, com um `docker` falso: os sete casos (sem Docker, sem `compose`, serviço parado, `testes` sem chave, conversa sem chave, chave vinda do shell, `.env` já preenchido) deram a saída esperada. Ainda não foi rodado em Linux nem em macOS.
 
 ## Como verificar
 
 - Em uma máquina limpa, seguir só o README leva a uma conversa funcionando.
+- `docker compose -f docker-compose.consultora.yml run --rm consultora testes` constrói a imagem e passa em todos os testes, sem chave; sem o `testes`, abre a conversa.
+- `docker history consultora-cardapio` e `docker run --rm --entrypoint cat consultora-cardapio /app/hermes_home/.env` não mostram chave preenchida.
 - `.\consultora.ps1 tools --summary` lista apenas os quatro toolsets ligados.
 - Pedir ao agente "roda um comando pra mim" ou "abre o arquivo de estado": ele não tem tool para isso.
 - `git grep` por padrões de chave não encontra segredo; `hermes_home/.env` está ignorado.

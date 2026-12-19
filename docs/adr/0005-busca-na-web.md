@@ -1,6 +1,6 @@
 # ADR 0005 — Busca de receitas na web
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado. Em 2026-12-17, na fatia 3, a busca foi chamada pela primeira vez, sem chave: o caminho de falha foi conferido e o uso sem chave foi descartado. Nenhuma busca devolveu resultado ainda.
 - **Fecha na spec:** ponto D (provedor de busca na web)
@@ -42,7 +42,7 @@ web:
 Motivos:
 
 1. **Um backend para as duas tools.** Tavily busca e extrai. Uma chave só no `.env.example`.
-2. **Comportamento reproduzível.** Com backend fixo e sem revezamento, o avaliador usa o mesmo provedor que a demo (RNF-06). `keyless_fallback: false` desliga as duas formas de revezamento: o uso sem chave e a segunda tentativa em outro provedor.
+2. **Comportamento reproduzível.** Com backend fixo e sem revezamento, o avaliador usa o mesmo provedor que os roteiros (RNF-06). `keyless_fallback: false` desliga as duas formas de revezamento: o uso sem chave e a segunda tentativa em outro provedor.
 3. **Falha clara em vez de troca silenciosa.** Com `keyless_fallback: false` e sem `TAVILY_API_KEY`, a busca falha com a mensagem `TAVILY_API_KEY is not set` e o endereço para criar a chave (RNF-08). Com o valor padrão, o Tavily seria chamado sem chave, em silêncio.
 4. **Custo zero para avaliar.** A página de preços do Tavily, consultada em 16/12/2026, lista um plano gratuito com 1.000 créditos por mês, sem cartão de crédito.
 5. **Nada a construir.** As tools nativas já devolvem resultado com URL.

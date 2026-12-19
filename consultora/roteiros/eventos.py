@@ -44,6 +44,11 @@ class Turno:
     def session_id(self) -> str:
         return str(self.resultado.dados.get("session_id") or "")
 
+    @property
+    def resposta(self) -> str:
+        """O texto final do agente no turno. Só a Dona Maria simulada o lê; as checagens, nunca."""
+        return str(self.resultado.dados.get("text") or "")
+
 
 def ler_eventos(saida: str) -> tuple[Evento, ...]:
     eventos = []

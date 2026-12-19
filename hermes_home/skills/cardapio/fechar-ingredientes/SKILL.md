@@ -29,11 +29,15 @@ Leva um prato da lista de compras liberada até o cardápio: confere com a Dona 
 ## Procedimento
 
 1. Chame `montar_lista_de_compras`. Se a lista ainda não foi guardada, mande os ingredientes da página, para um lote, como a receita escreve: a medida caseira vai como está ("2 xícaras", "1 colher de sopa", "a gosto") e a tool converte. Quando o ingrediente tem na despensa um nome diferente do da receita, proponha o item em `item_da_despensa`.
-2. Siga o `proximo_passo` que a tool devolve. Ele diz o que falta, na ordem dos passos abaixo.
+2. Na primeira vez que a lista sair liberada, mostre a ela o quadro por ingrediente antes de qualquer pergunta: o que a receita pede (`necessario`, com a `conversao` quando houver), o que ela tem (`em_estoque`) e o que falta (`falta`). Depois siga o `proximo_passo` que a tool devolve. Ele diz o que falta, na ordem dos passos abaixo.
 3. **Correspondência.** Para cada item com `situacao` `confirmar_correspondencia`, pergunte a ela se é o mesmo ("o arroz da receita é o Arroz branco tipo 1 que a senhora tem?"). Registre a resposta com `confirmar_correspondencia`: com o item da despensa quando ela disser que sim, sem ele quando disser que não. Até ela responder, o item não entra em conta.
 4. **Quantidade que não deu para converter.** Item com `nao_da_para_comparar` traz o motivo em `observacao`. Pergunte a ela quanto usa, em peso, volume ou unidades, e mande a lista de novo com a quantidade que ela disser.
 5. **Preço de referência.** Para cada item com `falta` e sem `compra`, busque na web o preço de uma embalagem comum do produto. Leia a página e registre com `estimar_compras`, com a embalagem, o preço e a `fonte`. Se a busca falhar ou não trouxer preço confiável, não invente: diga a ela que não achou e pergunte quanto custa no mercado dela.
-6. **Confirmação dela.** Mostre cada estimativa dizendo que é estimativa e de onde veio, e pergunte se é isso mesmo que ela paga. O que ela confirmar ou corrigir é registrado com `confirmar_compras`, no turno em que ela disser, com a embalagem e o preço que ela disse.
+   - `embalagem` é só a quantidade e a unidade, como no rótulo: "500 g", "1 kg", "10 g", "900 ml", "12 un". Sem a palavra "pacote", "pote" ou "caixa".
+   - `fonte` é o endereço completo da página que você leu, começando por `http`.
+   - No máximo duas buscas por ingrediente. Se não achou preço confiável em duas, pare e pergunte a ela: cada busca a mais deixa a conversa mais lenta, e o preço que vale é o dela.
+   - Para o que a receita usa em quantidade mínima (tempero "a gosto", pitada, fio), procure a menor embalagem comum ou a venda por unidade, não o quilo.
+6. **Confirmação dela.** Mostre cada estimativa dizendo que é estimativa e de onde veio, e pergunte se é isso mesmo que ela paga. O que ela confirmar ou corrigir é registrado com `confirmar_compras`, no turno em que ela disser, com a embalagem e o preço que ela disse. Quando a `sobra` de uma compra for quase a embalagem inteira (1 kg de limão para um tempero), diga isso junto com a estimativa e pergunte se ela compra assim mesmo, se já tem em casa ou se compra de outro jeito: é ela quem sabe.
 7. **A conta.** Mostre, como vieram: por ingrediente, a `conta` da compra (embalagens inteiras) e a `sobra`; de `orcamento`, o `custo`, o `saldo_antes` e o `saldo_depois`. Conversão de medida caseira e estimativa são ditas como aproximação.
 8. **Cabe ou não cabe.**
    - `cabe` verdadeiro e `conta_fechada` verdadeiro: pergunte se ela quer o prato no cardápio. Se quiser, chame `incluir_no_cardapio` e mostre o `orcamento` que voltar.
@@ -55,6 +59,8 @@ Leva um prato da lista de compras liberada até o cardápio: confere com a Dona 
 - Não confirme por ela nem a correspondência nem o preço. Nome parecido não é o mesmo produto; preço da web não é o preço do mercado dela.
 - Não registre um preço diferente do que ela disse para a compra caber. Se ela disse R$ 9,00, é R$ 9,00.
 - Não invente preço nem fonte quando a busca falha. Diga que não achou e pergunte a ela.
+- Se `estimar_compras` devolver `erro`, o problema é o formato da sua chamada: corrija e chame de novo no mesmo turno. Não troque a estimativa por um pedido de preço a ela por causa disso.
+- O que ela disser sobre um ingrediente não vai para a cozinha. "Não tenho como pesar a folha de louro" se resolve na lista (ela diz a quantidade de outro jeito, ou o ingrediente sai da receita, como adaptação), não com `registrar_cozinha`.
 - Não divida embalagem: a compra é de embalagens inteiras, e a sobra volta ao estoque.
 - Não recomende compra que passa do saldo, nem dê um jeito ("compra só metade"). Diga em quanto passa e deixe ela decidir o que mudar.
 - Não inclua prato no cardápio sem ela pedir. A decisão é dela.

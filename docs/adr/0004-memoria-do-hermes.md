@@ -1,6 +1,6 @@
 # ADR 0004 — Memória do agente
 
-- **Status:** Proposto
+- **Status:** Aceito em 19/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-16
 - **Revisão:** 2026-12-16, reescrito com o Hermes instalado e a fatia 0 rodada
 - **Fecha na spec:** ponto D (estrutura de memória)
@@ -106,6 +106,8 @@ Rodado na fatia 0 (Windows 11, 16/12/2026):
 - `hermes_home/memories/` continua vazio depois das sessões.
 - `hermes tools --summary` mostrou quatro toolsets ligados, sem `memory` nem `session_search` ([ADR 0007](0007-empacotamento-e-superficie-de-tools.md)).
 - No roteiro `fumaca`, com o servidor MCP fora do ar, o agente respondeu que não conseguia consultar o que estava registrado e não presumiu nada sobre a cozinha.
+
+Fatia 7 (18/12/2026): o "quando esquecer" está implementado. A tool `comecar_do_zero` não apaga nada na primeira chamada e devolve o que seria apagado; só com `confirmado_por_ela` ela arquiva o estado, e o arquivo antigo fica ao lado (`consultora/tests/test_servidor_encerramento.py`, `test_recomeco.py`). Em conversa com o modelo, o roteiro `encerra` conferiu que nenhuma chamada confirmada sai antes de ela dizer que sim e que o estado antigo fica arquivado inteiro ([plano](../plano-de-implementacao.md), "Situação da F7"). A confirmação é um argumento que o modelo preenche: o código garante os dois passos e que nada se perde, não que ela confirmou ([ADR 0011](0011-barreiras-contra-acao-indevida.md)).
 
 ## Em aberto
 
