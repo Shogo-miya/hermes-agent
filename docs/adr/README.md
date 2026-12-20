@@ -2,7 +2,7 @@
 
 Registros das decisões de arquitetura que a [spec](../spec.md) deixou em aberto (seção 6, pontos A, C e D) e que o [desafio](../desafio-senior-ai-engineer.md) pede justificadas.
 
-Os ADRs 0001 a 0012 estão com status **Aceito** desde 19/12/2026, por confirmação do dono do repositório; o 0013, de 20/12/2026, está **Proposto**. Um ADR aceito não é editado na decisão: muda por um ADR novo, e passa a **Substituído**.
+Todos estão com status **Aceito**, por confirmação do dono do repositório: os ADRs 0001 a 0012 desde 19/12/2026 e o 0013 desde 20/12/2026. Um ADR aceito não é editado na decisão: muda por um ADR novo, e passa a **Substituído**.
 
 ## Como uma decisão muda
 
@@ -27,7 +27,7 @@ As mesmas regras estão no [AGENTS.md](../../AGENTS.md) da raiz, que o agente de
 | [0010](0010-entrega-como-fork-do-hermes.md) | A entrega é um fork do Hermes Agent, sem mudança no código dele; o README da raiz é o da consultora, completo desde a fatia 7 | Aceito | D |
 | [0011](0011-barreiras-contra-acao-indevida.md) | Barreiras contra ação indevida em camadas: garantia no código, texto de prompt como reforço, risco residual declarado. Trava e invariante no código desde a fatia 4; orçamento na invariante desde a fatia 5; preço escolhido na invariante desde a fatia 6; começar do zero em dois passos, com a confirmação declarada como risco residual, desde a fatia 7 | Aceito | RNF-00, RNF-05a |
 | [0012](0012-estrategia-de-avaliacao.md) | Avaliação em quatro níveis: testes das tools, roteiros, quebra proposital da trava, conversa interativa. Desde 19/12/2026 o checklist de conversa pelo executor fecha a fatia; com o modelo atual, a trava quebrada não reprova os roteiros, só os testes | Aceito | RNF-09, RNF-09b |
-| [0013](0013-integracao-continua-da-consultora.md) | Fluxo próprio no GitHub Actions (`.github/workflows/consultora.yml`): `setup-consultora.sh`, pytest e o lançador em Ubuntu e macOS, sem chave; nenhum fluxo do Hermes alterado. Primeira execução verde nos dois em 20/12/2026 | Proposto | — |
+| [0013](0013-integracao-continua-da-consultora.md) | Fluxo próprio no GitHub Actions (`.github/workflows/consultora.yml`): `setup-consultora.sh`, pytest e o lançador em Ubuntu e macOS, sem chave; nenhum fluxo do Hermes alterado. Primeira execução verde nos dois em 20/12/2026 | Aceito | — |
 
 ## Onde está a resposta para cada pergunta
 

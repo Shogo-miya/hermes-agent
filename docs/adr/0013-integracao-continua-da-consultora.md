@@ -1,6 +1,6 @@
 # ADR 0013 — Integração contínua só da consultora, no GitHub Actions
 
-- **Status:** Proposto
+- **Status:** Aceito em 20/12/2026, por confirmação do dono do repositório
 - **Data:** 2026-12-20
 - **Fecha na spec:** nenhum ponto da seção 6. Dá evidência ao CA-24 em Linux e macOS.
 - **Relacionados:** [0007](0007-empacotamento-e-superficie-de-tools.md), [0010](0010-entrega-como-fork-do-hermes.md), [0012](0012-estrategia-de-avaliacao.md)
@@ -59,7 +59,7 @@ Rodado em 20/12/2026, na branch `feat/fatia-7-resumo-entrega`:
 
 - ~~**Primeira execução verde nos dois sistemas.**~~ Resolvido em 20/12/2026: execução 3, em "Evidências". As ressalvas de Linux e macOS saíram do README no mesmo dia.
 - **`tools --summary` em Linux e macOS** só roda em terminal de verdade; não foi visto nesses sistemas.
-- **Aceite deste ADR** pelo dono do repositório.
+- ~~**Aceite deste ADR** pelo dono do repositório.~~ Aceito em 20/12/2026.
 
 ## Como verificar
 
