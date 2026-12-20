@@ -49,18 +49,9 @@ jobs:
         working-directory: consultora
         run: .venv/bin/python -m pytest -q
 
-      - name: ./consultora.sh tools --summary
-        run: |
-          codigo=0
-          ./consultora.sh tools --summary < /dev/null > saida.txt 2>&1 || codigo=$?
-          cat saida.txt
-          if [ "$codigo" -ne 0 ] || ! grep -q cardapio saida.txt; then
-            echo "::error::tools --summary saiu com $codigo: $(tail -n 15 saida.txt | tr '\n' '|')"
-            exit 1
-          fi
-
+      # `tools --summary` fica de fora: o Hermes exige entrada de terminal nesse
+      # comando (hermes_cli/main.py, _require_tty), e o executor não tem.
       - name: ./consultora.sh mcp test cardapio
-        if: ${{ !cancelled() }}
         run: |
           codigo=0
           ./consultora.sh mcp test cardapio < /dev/null > saida.txt 2>&1 || codigo=$?

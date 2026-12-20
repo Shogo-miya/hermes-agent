@@ -18,7 +18,7 @@ O [ADR 0010](0010-entrega-como-fork-do-hermes.md) registra que a integração co
    - `./setup-consultora.sh`;
    - a conferência de que o setup gravou os quatro caminhos em `hermes_home/.env` e criou `consultora/.venv`;
    - `.venv/bin/python -m pytest -q`, em `consultora/` (nível 1 do [ADR 0012](0012-estrategia-de-avaliacao.md));
-   - `./consultora.sh tools --summary` e `./consultora.sh mcp test cardapio`, que passam pelo lançador, pelo ambiente do Hermes e pelo servidor MCP sem chamar o modelo.
+   - `./consultora.sh mcp test cardapio`, que passa pelo lançador, pelo ambiente do Hermes e pelo servidor MCP sem chamar o modelo.
 3. **Quando roda:** em todo `push`, em qualquer branch, e à mão (`workflow_dispatch`).
 4. **Não roda os roteiros de conversa.** Eles pedem `OPENAI_API_KEY` e `TAVILY_API_KEY`, custam por execução e variam entre execuções; continuam rodados à mão ([ADR 0008](0008-roteiros-de-conversa.md)). Nenhum segredo é configurado no repositório.
 5. **Não constrói a imagem Docker.** O pedido foi o setup pelos scripts; a imagem segue sem construção ([ADR 0007](0007-empacotamento-e-superficie-de-tools.md), "Em aberto").
@@ -46,7 +46,8 @@ O [ADR 0010](0010-entrega-como-fork-do-hermes.md) registra que a integração co
 Lido no repositório:
 
 - `setup-consultora.sh` chama `setup-hermes.sh --runtime-only` e `uv sync --project consultora --frozen`, sem pedir chave.
-- `tools --summary` e `mcp test cardapio` rodam por script com a entrada padrão fechada e sem chave ([ADR 0007](0007-empacotamento-e-superficie-de-tools.md), "Em aberto", itens de 17 e 18/12/2026, no Windows).
+- `mcp test cardapio` roda por script, com a entrada padrão fechada e sem chave ([ADR 0007](0007-empacotamento-e-superficie-de-tools.md), "Em aberto", item de 18/12/2026, no Windows).
+- `hermes tools` sai com erro quando a entrada padrão não é um terminal (`hermes_cli/main.py:330-338`, `_require_tty`).
 - Os fluxos do Hermes fixam `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1).
 
 Rodado: a primeira execução do fluxo fica registrada em "Em aberto", abaixo.
