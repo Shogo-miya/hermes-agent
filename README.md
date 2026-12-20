@@ -16,7 +16,7 @@ Agente conversacional construído sobre o [Hermes Agent](README.hermes.md) para 
 | Código do Hermes | Não alterado (fork a partir do commit `3276cd5b`, de 16/12/2026) |
 | Demo em vídeo | <!-- A PREENCHER: trocar (#) pelo link do vídeo da demo --> [link a incluir](#); roteiro das cenas em [docs/demo.md](docs/demo.md), com 13 cenas e os critérios de aceite que cada uma mostra |
 
-> **Situação em 19/12/2026.** As oito fatias do [plano](docs/plano-de-implementacao.md) estão fechadas e os doze ADRs, aceitos. O que não foi rodado ou verificado está em [Limites conhecidos](#limites-conhecidos) e não é apresentado como pronto.
+> **Situação em 19/12/2026.** As oito fatias do [plano](docs/plano-de-implementacao.md) estão fechadas e os doze ADRs, aceitos; o 0013, de 20/12/2026 (integração contínua), está proposto. O que não foi rodado ou verificado está em [Limites conhecidos](#limites-conhecidos) e não é apresentado como pronto.
 
 **Para quem avalia.** No Windows, rode `.\setup-consultora.ps1`, preencha `OPENAI_API_KEY` e `TAVILY_API_KEY` em `hermes_home\.env` e abra a conversa com `.\consultora.ps1`; Linux, macOS e os detalhes estão em [Como rodar](#como-rodar).
 - Testes das tools (sem chave e sem rede): comandos em [Testes e roteiros](#testes-e-roteiros); o que cobrem, em [Avaliação](#como-o-agente-foi-avaliado).
@@ -74,7 +74,7 @@ A lista das 21 tools, com entrada e saída, está no [plano](docs/plano-de-imple
 
 ## Decisões de arquitetura
 
-O detalhe, as alternativas descartadas e as evidências de cada decisão estão no ADR indicado ([índice](docs/adr/README.md)). Todos os ADRs estão com status Aceito desde 19/12/2026.
+O detalhe, as alternativas descartadas e as evidências de cada decisão estão no ADR indicado ([índice](docs/adr/README.md)). Os ADRs 0001 a 0012 estão com status Aceito desde 19/12/2026; o 0013 (integração contínua, de 20/12/2026) está Proposto.
 
 | Tema | Decisão | Por quê | Custo aceito | ADR |
 |---|---|---|---|---|

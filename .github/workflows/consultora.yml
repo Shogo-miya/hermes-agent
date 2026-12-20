@@ -1,0 +1,58 @@
+name: Consultora
+
+# Roda o caminho de instalação da consultora em Linux e macOS, do clone ao
+# pytest, sem chave de API (ADR 0013). É o único fluxo deste diretório que é da
+# consultora; os outros são do Hermes original e não rodam no fork (ADR 0010).
+#
+# Não abre conversa com o modelo: os roteiros precisam de chave e ficam fora.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consultora-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup-e-testes:
+    name: Setup e testes (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sistema
+        run: uname -a
+
+      - name: ./setup-consultora.sh
+        run: ./setup-consultora.sh
+
+      - name: O setup gravou os caminhos em hermes_home/.env
+        run: |
+          for variavel in CONSULTORA_DIR CONSULTORA_PYTHON ESTADO_PATH DESPENSA_XLSX; do
+            grep -q "^${variavel}=/" hermes_home/.env || { echo "Falta ${variavel} em hermes_home/.env" >&2; exit 1; }
+          done
+          test -x consultora/.venv/bin/python
+
+      - name: pytest (sem rede e sem chave)
+        working-directory: consultora
+        run: .venv/bin/python -m pytest -q
+
+      - name: ./consultora.sh tools --summary
+        run: |
+          ./consultora.sh tools --summary < /dev/null | tee toolsets.txt
+          grep -q cardapio toolsets.txt
+
+      - name: ./consultora.sh mcp test cardapio
+        run: ./consultora.sh mcp test cardapio < /dev/null
