@@ -51,8 +51,21 @@ jobs:
 
       - name: ./consultora.sh tools --summary
         run: |
-          ./consultora.sh tools --summary < /dev/null | tee toolsets.txt
-          grep -q cardapio toolsets.txt
+          codigo=0
+          ./consultora.sh tools --summary < /dev/null > saida.txt 2>&1 || codigo=$?
+          cat saida.txt
+          if [ "$codigo" -ne 0 ] || ! grep -q cardapio saida.txt; then
+            echo "::error::tools --summary saiu com $codigo: $(tail -n 15 saida.txt | tr '\n' '|')"
+            exit 1
+          fi
 
       - name: ./consultora.sh mcp test cardapio
-        run: ./consultora.sh mcp test cardapio < /dev/null
+        if: ${{ !cancelled() }}
+        run: |
+          codigo=0
+          ./consultora.sh mcp test cardapio < /dev/null > saida.txt 2>&1 || codigo=$?
+          cat saida.txt
+          if [ "$codigo" -ne 0 ]; then
+            echo "::error::mcp test cardapio saiu com $codigo: $(tail -n 15 saida.txt | tr '\n' '|')"
+            exit 1
+          fi
