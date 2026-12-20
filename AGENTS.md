@@ -29,6 +29,7 @@ Leia o [índice dos ADRs](docs/adr/README.md) e os ADRs da área em que a mudan�
 | Roteiros de conversa, avaliação do agente | [0008](docs/adr/0008-roteiros-de-conversa.md), [0012](docs/adr/0012-estrategia-de-avaliacao.md) |
 | Trava, validação, o que o agente não pode fazer | [0011](docs/adr/0011-barreiras-contra-acao-indevida.md) |
 | Entrega como fork do Hermes, o que pode mudar no código dele | [0010](docs/adr/0010-entrega-como-fork-do-hermes.md) |
+| Integração contínua da consultora (`.github/workflows/consultora.yml`) | [0013](docs/adr/0013-integracao-continua-da-consultora.md) |
 
 ## Decisões não mudam sem registro
 
