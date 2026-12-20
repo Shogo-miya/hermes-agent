@@ -35,7 +35,7 @@ O [ADR 0010](0010-entrega-como-fork-do-hermes.md) registra que a integração co
 
 ## Consequências
 
-- **As Actions precisam estar ligadas no fork.** Em um fork elas vêm desligadas até o dono aceitar na aba Actions.
+- **As Actions precisam estar ligadas no fork.** Neste já estavam: o primeiro push com o fluxo, em 20/12/2026, disparou a execução sem nenhuma mudança de configuração.
 - **Com as Actions ligadas, os fluxos do Hermes também passam a ser disparados** nos eventos deles (`pull_request` e `push` em `main`, entre outros). Os que pedem executores `blacksmith-*` ficam na fila sem executor, e os que conferem `github.repository == 'NousResearch/hermes-agent'` são pulados. Nenhum deles é condição da entrega ([ADR 0010](0010-entrega-como-fork-do-hermes.md)); quem quiser a aba limpa desliga cada um em Actions, no menu do fluxo.
 - **O executor do GitHub não é uma máquina limpa de usuário.** Ele já traz git, curl, Python e outras ferramentas. O fluxo prova que os scripts rodam em Linux e em macOS a partir de um clone novo; não prova que os pré-requisitos listados no README bastam em uma instalação mínima.
 - **O fluxo depende da rede no setup**, como o setup em qualquer máquina: uv e Python fixados em `pm/lock.json` e os pacotes dos dois `uv.lock`.
@@ -50,11 +50,15 @@ Lido no repositório:
 - `hermes tools` sai com erro quando a entrada padrão não é um terminal (`hermes_cli/main.py:330-338`, `_require_tty`).
 - Os fluxos do Hermes fixam `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1).
 
-Rodado: a primeira execução do fluxo fica registrada em "Em aberto", abaixo.
+Rodado em 20/12/2026, na branch `feat/fatia-7-resumo-entrega`:
+
+- [Execução 3](https://github.com/Shogo-miya/hermes-agent/actions/runs/50664108944), commit `6440718b`: os dois jobs verdes. Em `ubuntu-latest`, 1 min 18 s (setup 39 s, pytest 20 s); em `macos-latest`, 1 min 48 s (setup 53 s, pytest 26 s). Em cada um passaram `./setup-consultora.sh`, a conferência do `hermes_home/.env`, o pytest e `./consultora.sh mcp test cardapio`.
+- Execuções 1 e 2, commits `727746dc` e `0a3d1f08`: setup e pytest passaram nos dois sistemas, e o passo `./consultora.sh tools --summary < /dev/null`, que estava no fluxo, falhou nos dois com `Error: 'hermes tools' requires an interactive terminal.` No Windows o mesmo comando roda ([ADR 0007](0007-empacotamento-e-superficie-de-tools.md), item de 17/12/2026), porque lá `NUL` conta como terminal. O passo saiu do fluxo; o `mcp test cardapio` já passa pelo lançador.
 
 ## Em aberto
 
-- **Primeira execução verde nos dois sistemas.** Até ela existir, as ressalvas de Linux e macOS continuam no README.
+- ~~**Primeira execução verde nos dois sistemas.**~~ Resolvido em 20/12/2026: execução 3, em "Evidências". As ressalvas de Linux e macOS saíram do README no mesmo dia.
+- **`tools --summary` em Linux e macOS** só roda em terminal de verdade; não foi visto nesses sistemas.
 - **Aceite deste ADR** pelo dono do repositório.
 
 ## Como verificar

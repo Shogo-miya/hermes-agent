@@ -27,7 +27,7 @@ As mesmas regras estão no [AGENTS.md](../../AGENTS.md) da raiz, que o agente de
 | [0010](0010-entrega-como-fork-do-hermes.md) | A entrega é um fork do Hermes Agent, sem mudança no código dele; o README da raiz é o da consultora, completo desde a fatia 7 | Aceito | D |
 | [0011](0011-barreiras-contra-acao-indevida.md) | Barreiras contra ação indevida em camadas: garantia no código, texto de prompt como reforço, risco residual declarado. Trava e invariante no código desde a fatia 4; orçamento na invariante desde a fatia 5; preço escolhido na invariante desde a fatia 6; começar do zero em dois passos, com a confirmação declarada como risco residual, desde a fatia 7 | Aceito | RNF-00, RNF-05a |
 | [0012](0012-estrategia-de-avaliacao.md) | Avaliação em quatro níveis: testes das tools, roteiros, quebra proposital da trava, conversa interativa. Desde 19/12/2026 o checklist de conversa pelo executor fecha a fatia; com o modelo atual, a trava quebrada não reprova os roteiros, só os testes | Aceito | RNF-09, RNF-09b |
-| [0013](0013-integracao-continua-da-consultora.md) | Fluxo próprio no GitHub Actions (`.github/workflows/consultora.yml`): `setup-consultora.sh`, pytest e o lançador em Ubuntu e macOS, sem chave; nenhum fluxo do Hermes alterado | Proposto | — |
+| [0013](0013-integracao-continua-da-consultora.md) | Fluxo próprio no GitHub Actions (`.github/workflows/consultora.yml`): `setup-consultora.sh`, pytest e o lançador em Ubuntu e macOS, sem chave; nenhum fluxo do Hermes alterado. Primeira execução verde nos dois em 20/12/2026 | Proposto | — |
 
 ## Onde está a resposta para cada pergunta
 

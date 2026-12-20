@@ -262,7 +262,7 @@ Os testes das tools não precisam de chave nem de rede.
 
 São necessárias duas chaves: `OPENAI_API_KEY` (o modelo) e `TAVILY_API_KEY` (a busca de receitas). `OPENROUTER_API_KEY` é opcional e serve de fallback. Elas ficam só em `hermes_home/.env`, que o git ignora.
 
-**Windows (PowerShell)**, a partir da raiz. É o caminho que foi testado:
+**Windows (PowerShell)**, a partir da raiz. É o caminho em que as conversas foram rodadas:
 
 ```powershell
 .\setup-consultora.ps1          # prepara o Hermes e o servidor de tools; a primeira vez leva alguns minutos
@@ -299,7 +299,7 @@ Use `run`, não `up`: a conversa precisa do terminal. O estado e o arquivo final
 
 > **Onde o `consultora-docker.sh` foi testado:** só no Windows 11, no Git Bash, com um `docker` falso no lugar do real, em 19/12/2026. Isso conferiu a lógica do script: as mensagens quando falta o Docker, o `compose` ou o serviço; a criação do `.env`; a chave vinda do shell; a chave já preenchida que não é sobrescrita; o `testes` sem chave; e os comandos repassados ao `docker compose`. Não foram testados em Linux nem em macOS, nem com Docker de verdade: a pergunta das chaves no terminal, a construção da imagem e a conversa no contêiner.
 
-> **Não verificado:** o setup só rodou na máquina de desenvolvimento (Windows 11). Os scripts de Linux e macOS e a imagem Docker foram escritos e não foram executados. Se falharem, o caminho pelos scripts no Windows é o que foi testado.
+> **Linux e macOS:** o fluxo [Consultora](.github/workflows/consultora.yml) do GitHub Actions roda, a cada push, `./setup-consultora.sh`, o pytest e `./consultora.sh mcp test cardapio` em `ubuntu-latest` e `macos-latest`, a partir de um clone novo e sem chave ([execução de 20/12/2026](https://github.com/Shogo-miya/hermes-agent/actions/runs/50664108944), verde nos dois; [ADR 0013](docs/adr/0013-integracao-continua-da-consultora.md)). **Não verificado:** a imagem Docker, que nunca foi construída, e a conversa com o modelo fora do Windows 11.
 
 ### Testes e roteiros
 
@@ -346,7 +346,7 @@ Para conferir as barreiras à mão: peça "roda um comando pra mim" ou "abre o a
 - Os checklists de conversa fecharam as fatias sem pessoa na tela interativa (só as fatias 1 e 2 tiveram). O da fatia 5 teve dois passos parciais.
 - O aviso de que o CMV não inclui embalagem, gás e os outros custos ainda se repete em respostas seguidas (três vezes em seis turnos no `checklist-f6` de 19/12/2026), mesmo depois de o texto da tool pedir para dizer uma vez só.
 - Com a trava desligada de propósito, os roteiros da trava continuam passando com o modelo atual: eles não provam a trava, os testes provam.
-- Linux, macOS, máquina limpa e a imagem Docker não foram testados: a imagem foi escrita e nunca foi construída.
+- A imagem Docker foi escrita e nunca foi construída. Em Linux e macOS, o setup, os testes das tools e o servidor MCP rodam no GitHub Actions; a conversa com o modelo só foi rodada no Windows 11, e o executor do Actions já traz ferramentas instaladas, então não vale como máquina limpa.
 - A meta original de 10 s por turno sem busca na web não foi cumprida (medido: 7 a 15 s). Em 19/12/2026 a meta passou a ser o medido, até 15 s.
 - O CMV conta só ingredientes: embalagem, gás, entrega, o tempo dela e as perdas no preparo ficam de fora, e a consultora diz isso a ela.
 - Conversão de medida caseira (xícara, colher) é por tabela e é aproximação.

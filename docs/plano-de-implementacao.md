@@ -731,7 +731,7 @@ O que isso quer dizer: com o `gpt-6-luna` e o prompt atual, nesses dois cenário
 ### O que fica fora das fatias, declarado
 
 - Pessoa na tela interativa desde a fatia 2: a tool `clarify` e a tela.
-- A imagem Docker nunca foi construída; Linux, macOS e máquina limpa sem execução.
+- A imagem Docker nunca foi construída; Linux, macOS e máquina limpa sem execução. (Em 20/12/2026 o setup e os testes passaram em Ubuntu e macOS no GitHub Actions, [ADR 0013](adr/0013-integracao-continua-da-consultora.md); a imagem e a máquina limpa seguem como estavam.)
 - O aviso de outros custos (CA-16d) ainda se repete: no `checklist-f6` desta rodada (`consultora/var/roteiros/roteiro-checklist-f6-20261219-091515-477446/`) apareceu nos turnos 2, 3 e 4, depois de o texto da tool passar a pedir "uma vez na conversa".
 - Taxa de sucesso do `conversa-inteira`: duas execuções passaram em 19/12, nenhuma das cinco de 18/12; não há repetições suficientes para um número.
 - O custo das chamadas da Dona Maria simulada não é medido.
