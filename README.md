@@ -10,11 +10,11 @@ Agente conversacional construído sobre o [Hermes Agent](README.hermes.md) para 
 | Tools | 21, em um servidor MCP próprio; só 4 toolsets do Hermes ligados |
 | Memória | Um arquivo JSON de estado, validado a cada gravação; memória nativa do Hermes desligada |
 | Skills | 6, uma por etapa do fluxo, carregadas sob demanda |
-| Testes das tools | 863, sem rede e sem modelo, cerca de 30 s |
+| Testes das tools | 866, sem rede e sem modelo, cerca de 30 s |
 | Avaliação com modelo real | 11 cenários de conversa com falas fixas e 4 com a Dona Maria simulada por modelo; na rodada de 19/12/2026, os 15 passaram |
 | Custo medido | US$ 0,002 a 0,026 por cenário; cerca de US$ 0,07 por prato do começo ao fim |
 | Código do Hermes | Não alterado (fork a partir do commit `3276cd5b`, de 16/12/2026) |
-| Demo em vídeo | <!-- A PREENCHER: trocar (#) pelo link do vídeo da demo --> [link a incluir](#); roteiro das cenas em [docs/demo.md](docs/demo.md), com 13 cenas e os critérios de aceite que cada uma mostra |
+| Demo em vídeo | <!-- A PREENCHER: trocar (#) pelo link do vídeo da demo --> [link a incluir](#) |
 
 > **Situação em 19/12/2026.** As oito fatias do [plano](docs/plano-de-implementacao.md) estão fechadas e os treze ADRs, aceitos (o 0013, da integração contínua, em 20/12/2026). O que não foi rodado ou verificado está em [Limites conhecidos](#limites-conhecidos) e não é apresentado como pronto.
 
@@ -134,7 +134,7 @@ Em quatro níveis, porque cada um prova uma coisa diferente. [ADR 0012](docs/adr
 
 | Nível | O que prova | Situação |
 |---|---|---|
-| 1. **Testes das tools**, sem rede e sem modelo | A conta está certa ao centavo e a trava recusa | 863 testes, escritos antes do código, com as contas de referência feitas à mão sobre a planilha real |
+| 1. **Testes das tools**, sem rede e sem modelo | A conta está certa ao centavo e a trava recusa | 866 testes, escritos antes do código, com as contas de referência feitas à mão sobre a planilha real |
 | 2. **Roteiros de conversa** contra o Hermes configurado, com o modelo real ([ADR 0008](docs/adr/0008-roteiros-de-conversa.md)) | O agente chama a tool certa e o estado termina certo. As checagens leem o estado final e as chamadas de tool, não o texto | 11 cenários com falas fixas, 4 com a Dona Maria simulada. Na rodada de 19/12/2026, os 15 passaram em todas as checagens |
 | 3. **Regra quebrada de propósito** | As checagens medem alguma coisa | Feito nos testes para quatro regras. Contra os roteiros reais, só para a trava, e ali a quebra não aparece (ver abaixo) |
 | 4. **Checklist de conversa** | Linguagem e clareza da conta, que as checagens não leem | Checklist de cada fatia lido, passo a passo, nas conversas rodadas pelo executor. Pessoa na tela interativa, só nas fatias 1 e 2 |
@@ -308,7 +308,7 @@ O setup cria o ambiente em `consultora/.venv`, com o uv que vem no runtime do He
 No Windows:
 
 ```powershell
-.venv\Scripts\python -m pytest -q                          # 863 testes, sem rede e sem chave, cerca de 30 s
+.venv\Scripts\python -m pytest -q                          # 866 testes, sem rede e sem chave, cerca de 30 s
 .venv\Scripts\python -m roteiros rnf-09b                   # os cinco cenários da spec, com o modelo real
 .venv\Scripts\python -m roteiros todos --repeticoes 3
 .venv\Scripts\python -m roteiros simulada                  # a Dona Maria simulada por modelo
@@ -317,7 +317,7 @@ No Windows:
 No Linux e no macOS:
 
 ```bash
-.venv/bin/python -m pytest -q                              # 863 testes, sem rede e sem chave, cerca de 30 s
+.venv/bin/python -m pytest -q                              # 866 testes, sem rede e sem chave, cerca de 30 s
 .venv/bin/python -m roteiros rnf-09b                       # os cinco cenários da spec, com o modelo real
 .venv/bin/python -m roteiros todos --repeticoes 3
 .venv/bin/python -m roteiros simulada                      # a Dona Maria simulada por modelo

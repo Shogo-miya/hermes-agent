@@ -361,3 +361,6 @@ infografico/
 /pm/.lock.json.lock
 
 apps/desktop/.dist-build*
+
+# Roteiro de gravação da demo: material de apoio local, fora do repositório
+/docs/demo.md
