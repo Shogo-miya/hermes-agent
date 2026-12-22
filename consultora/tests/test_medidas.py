@@ -102,6 +102,15 @@ def test_colheres_no_plural():
     assert _converter("2", "colheres de sopa", "Manteiga", "kg").quantidade == Decimal("0.0255")
 
 
+@pytest.mark.parametrize("unidade", ["colher", "colheres", "Colheres"])
+def test_colher_sem_tipo_e_tratada_como_colher_de_sopa(unidade):
+    """A receita escreve "3 colheres de óleo": sem o tipo, vale a de sopa, e a conta diz isso a ela."""
+    achado = _converter("3", unidade, "Óleo de soja", "L")
+    assert achado.quantidade == Decimal("0.045")
+    assert achado.aproximada
+    assert "1 colher de sopa = 15 ml" in achado.conta
+
+
 @pytest.mark.parametrize(
     ("quantidade", "unidade", "ingrediente", "base"),
     [
