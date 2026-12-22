@@ -105,6 +105,8 @@ QUANTIDADES_PEQUENAS: dict[str, dict[Base, Decimal]] = {
 # Outros jeitos de escrever a mesma medida.
 SINONIMOS: dict[str, str] = {
     "xicara cha": "xicara",
+    # Receita brasileira que escreve só "colher" quase sempre quer dizer a de sopa.
+    "colher": "colher sopa",
     "unidade": UNIDADE_CONTADA,
     "und": UNIDADE_CONTADA,
     "quanto baste": "a gosto",
